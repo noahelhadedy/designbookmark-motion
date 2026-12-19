@@ -1,0 +1,15 @@
+{
+  "name": "designbookmark-motion",
+  "private": true,
+  "description": "Free animated UI components from designbookmark.com/motion. One HTML file each, MIT.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://designbookmark.com/motion",
+  "scripts": {
+    "sync": "node scripts/sync.mjs --site ../designbookmark",
+    "record": "node scripts/record.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
