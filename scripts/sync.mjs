@@ -116,14 +116,15 @@ writeFileSync(join(ROOT, "previews/manifest.json"), JSON.stringify(manifest, nul
 // ── README ────────────────────────────────────────────────────────────
 const cell = (m) => {
   const d = MOTION_DETAILS[m.src];
-  return `<td width="50%" valign="top"><a href="components/${m.src}"><img src="previews/${m.src}.gif" alt="${m.name}" width="100%"></a><br><b><a href="components/${m.src}">${m.name}</a></b> · <a href="${utm(`/motion/${m.src}`, m.src)}">live</a><br><sub>${firstSentence(d.what)}</sub></td>`;
+  return `<td width="33%" valign="top"><a href="components/${m.src}"><img src="previews/${m.src}.gif" alt="${m.name}" width="100%"></a><br><b><a href="components/${m.src}">${m.name}</a></b> · <a href="${utm(`/motion/${m.src}`, m.src)}">live</a><br><sub>${firstSentence(d.what)}</sub></td>`;
 };
 const sections = MOTION_ELEMENTS.map((el) => {
   const list = free.filter((m) => m.element === el);
   if (!list.length) return "";
   const rows = [];
-  for (let i = 0; i < list.length; i += 2) {
-    rows.push(`<tr>${cell(list[i])}${list[i + 1] ? cell(list[i + 1]) : '<td width="50%"></td>'}</tr>`);
+  for (let i = 0; i < list.length; i += 3) {
+    const three = [0, 1, 2].map((k) => (list[i + k] ? cell(list[i + k]) : '<td width="33%"></td>'));
+    rows.push(`<tr>${three.join("")}</tr>`);
   }
   return `### ${el}\n\n<table>\n${rows.join("\n")}\n</table>\n`;
 }).join("\n");
