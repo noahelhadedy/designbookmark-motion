@@ -1,0 +1,527 @@
+[
+  {
+    "src": "sand-timeout",
+    "name": "Sand timeout",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "aca42e3b2527"
+  },
+  {
+    "src": "padlock-save",
+    "name": "Padlock save",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "c9f2a97de209"
+  },
+  {
+    "src": "follow-avatar",
+    "name": "Follow",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "4b733948c02a"
+  },
+  {
+    "src": "lens-paragraph",
+    "name": "Lens paragraph",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "d721bf3958be"
+  },
+  {
+    "src": "odometer",
+    "name": "Odometer",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "2b97fa0da30a"
+  },
+  {
+    "src": "command-button",
+    "name": "Command button",
+    "react": true,
+    "play": {
+      "kind": "key",
+      "every": 2600,
+      "key": "k"
+    },
+    "tall": false,
+    "hash": "581c8bcd293f"
+  },
+  {
+    "src": "goo-menu",
+    "name": "Goo menu",
+    "react": false,
+    "play": {
+      "kind": "tap",
+      "every": 2600,
+      "steps": [
+        "[aria-label=\"Open actions\"]",
+        "[aria-label=\"Open actions\"]"
+      ]
+    },
+    "tall": false,
+    "hash": "b35a51667a05"
+  },
+  {
+    "src": "jelly-slider",
+    "name": "Jelly slider",
+    "react": false,
+    "play": {
+      "kind": "drag",
+      "every": 5000,
+      "target": "#hit",
+      "path": [
+        [
+          -32,
+          0
+        ],
+        [
+          130,
+          0
+        ],
+        [
+          -60,
+          0
+        ]
+      ],
+      "reset": true
+    },
+    "tall": false,
+    "hash": "cef49323007c"
+  },
+  {
+    "src": "hold-button",
+    "name": "Hold to publish",
+    "react": false,
+    "play": {
+      "kind": "hold",
+      "every": 5200,
+      "ms": 1600,
+      "target": "#hold"
+    },
+    "tall": false,
+    "hash": "675223b5b28b"
+  },
+  {
+    "src": "swipe-deck",
+    "name": "Swipe deck",
+    "react": false,
+    "play": {
+      "kind": "drag",
+      "every": 2400,
+      "target": ".card.is-top",
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          190,
+          -12
+        ]
+      ]
+    },
+    "tall": false,
+    "hash": "71ff5016bea9"
+  },
+  {
+    "src": "springy-input",
+    "name": "Springy input",
+    "react": false,
+    "play": {
+      "kind": "type",
+      "every": 7000,
+      "target": "#email",
+      "text": "hello@designbookmark.com"
+    },
+    "tall": false,
+    "hash": "5dabb045fcc9"
+  },
+  {
+    "src": "rubber-dock",
+    "name": "Rubber dock",
+    "react": false,
+    "play": {
+      "kind": "tap",
+      "every": 2400,
+      "steps": [
+        "[role=tab]:nth-child(2)",
+        "[role=tab]:nth-child(3)",
+        "[role=tab]:nth-child(4)",
+        "[role=tab]:nth-child(1)"
+      ]
+    },
+    "tall": false,
+    "hash": "4b71527e013f"
+  },
+  {
+    "src": "parallax-ticket",
+    "name": "Parallax ticket",
+    "react": false,
+    "play": {
+      "kind": "tap",
+      "every": 3000,
+      "steps": [
+        "#ticket"
+      ]
+    },
+    "tall": false,
+    "hash": "2ed526c01b79"
+  },
+  {
+    "src": "pull-refresh",
+    "name": "Pull to refresh",
+    "react": false,
+    "play": {
+      "kind": "drag",
+      "every": 5000,
+      "target": "#body",
+      "path": [
+        [
+          0,
+          -120
+        ],
+        [
+          0,
+          40
+        ]
+      ]
+    },
+    "tall": false,
+    "hash": "3c5e0b985f72"
+  },
+  {
+    "src": "word-roll",
+    "name": "Word roll",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "c4d91fdf9b80"
+  },
+  {
+    "src": "weight-wave",
+    "name": "Weight wave",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "4c57380e89a5"
+  },
+  {
+    "src": "goo-morph",
+    "name": "Goo morph",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "66608788c6a0"
+  },
+  {
+    "src": "scramble-text",
+    "name": "Scramble text",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "5000b8f4f1fa"
+  },
+  {
+    "src": "read-along",
+    "name": "Read along",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "f7fbf7966a52"
+  },
+  {
+    "src": "roll-links",
+    "name": "Roll links",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "3419984869b3"
+  },
+  {
+    "src": "prompt-box",
+    "name": "Prompt box",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "54f728df3953"
+  },
+  {
+    "src": "streaming-reply",
+    "name": "Streaming reply",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "5b86cb8d406a"
+  },
+  {
+    "src": "ghost-suggestion",
+    "name": "Ghost suggestion",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "d789cd3aad7a"
+  },
+  {
+    "src": "expand-card",
+    "name": "Expand card",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "50857e8bf67e"
+  },
+  {
+    "src": "fan-cards",
+    "name": "Fan cards",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "f5c39092a3f4"
+  },
+  {
+    "src": "stat-card",
+    "name": "Stat card",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "c0ed096eea07"
+  },
+  {
+    "src": "profile-card",
+    "name": "Profile card",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "ea6f2f904d7b"
+  },
+  {
+    "src": "magnetic-button",
+    "name": "Magnetic button",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "0508e41c1460"
+  },
+  {
+    "src": "loading-success",
+    "name": "Loading to success",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "9daf7449128a"
+  },
+  {
+    "src": "copy-button",
+    "name": "Copy button",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "468fd4fd6c6b"
+  },
+  {
+    "src": "like-burst",
+    "name": "Like burst",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "2285916daacb"
+  },
+  {
+    "src": "tab-pill",
+    "name": "Tab pill",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "e112ef6c66d8"
+  },
+  {
+    "src": "bottom-bar",
+    "name": "Bottom bar",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "8222b5c1ac3f"
+  },
+  {
+    "src": "dynamic-menu",
+    "name": "Dynamic menu",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "203064097121"
+  },
+  {
+    "src": "segmented-control",
+    "name": "Segmented control",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "26c56e483d54"
+  },
+  {
+    "src": "sidebar-collapse",
+    "name": "Sidebar collapse",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "e779cb0503d5"
+  },
+  {
+    "src": "pagination-dots",
+    "name": "Pagination dots",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "5af4ca16bfc4"
+  },
+  {
+    "src": "step-progress",
+    "name": "Step progress",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "8069507f905e"
+  },
+  {
+    "src": "otp-code",
+    "name": "OTP code",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "9ed23ec20c55"
+  },
+  {
+    "src": "toggle-switch",
+    "name": "Toggle switch",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "bd3dd33eb09b"
+  },
+  {
+    "src": "star-rating",
+    "name": "Star rating",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "b407366f6206"
+  },
+  {
+    "src": "tag-input",
+    "name": "Tag input",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "6ecf2a9f4ccb"
+  },
+  {
+    "src": "number-stepper",
+    "name": "Number stepper",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "e77b08332d74"
+  },
+  {
+    "src": "range-slider",
+    "name": "Range slider",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "b65eb866107e"
+  },
+  {
+    "src": "password-strength",
+    "name": "Password strength",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "9cf6d7f42873"
+  },
+  {
+    "src": "checkbox-list",
+    "name": "Checkbox list",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "91ff406215d7"
+  }
+]
