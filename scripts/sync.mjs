@@ -7,14 +7,17 @@
 // public/motion-src/code/db-<src>.txt. Pro components are never read: their
 // code is not in public/ on the site, and nothing here asks for it.
 //
-// Writes components/<src>/, the README, the gallery (index.html) and
-// previews/manifest.json (what scripts/record.mjs records). GIFs are made by
+// Writes components/<src>/, the README, the gallery (index.html), the files of the
+// npm package in cli/ (scripts/cli-files.mjs) and previews/manifest.json (what
+// scripts/record.mjs records). GIFs are made by
 // record.mjs, only for components that have none yet or changed.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { registerHooks } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { writeCliFiles } from "./cli-files.mjs";
 
 const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -30,6 +33,17 @@ const load = (file) => import(pathToFileURL(join(SITE, file)).href);
 const { MOTION_ITEMS, MOTION_ELEMENTS } = await load("lib/motion-gallery.ts");
 const { MOTION_DETAILS } = await load("lib/motion-details.ts");
 const { PRO_PRICE_USD } = await load("lib/pro-price.ts");
+const { MOTION_SEO } = await load("lib/motion-seo.ts");
+
+// For the npm package: the site already knows how to drop the shared tokens a file does not use,
+// and our own notes. Its files import each other without ".ts", which plain Node does not find.
+registerHooks({
+  resolve: (spec, ctx, next) =>
+    next(/^\.\.?\/[\w/-]+$/.test(spec) && ctx.parentURL?.endsWith(".ts") ? `${spec}.ts` : spec, ctx),
+});
+process.chdir(SITE); // trimShared reads the shared tokens from the folder it runs in
+const { trimShared } = await load("lib/motion-mcp.ts");
+const { tidy } = await load("lib/motion-code.ts");
 
 const free = MOTION_ITEMS.filter((m) => !m.pro);
 const pro = MOTION_ITEMS.filter((m) => m.pro);
@@ -154,11 +168,10 @@ writeFileSync(
 Every component is one file. Open it and it runs.
 
 \`\`\`bash
-git clone https://github.com/noahelhadedy/designbookmark-motion
-open designbookmark-motion/components/odometer/index.html
+npx designbookmark add odometer
 \`\`\`
 
-Or open [\`index.html\`](index.html) at the top of the repo to see all ${free.length} moving on one page.
+That writes \`designbookmark/odometer.html\` in your project, and \`npx designbookmark list\` shows all ${free.length}. Or clone the repo and open [\`index.html\`](index.html) to see them moving on one page.
 
 **In your project.** Give a component to Claude Code, Cursor or Codex and it rebuilds it with what your project already uses:
 
@@ -184,6 +197,24 @@ This repo holds the free half. ${pro.length} more components are on [DesignBookm
 This repo is built from [designbookmark.com/motion](${utm("/motion", "footer")}) by \`scripts/sync.mjs\`, and new free components land here when they ship. Found a bug or a browser it breaks in? [Open an issue](https://github.com/noahelhadedy/designbookmark-motion/issues), and a fix that lands goes back to the site too.
 `,
 );
+
+// ── cli/ ──────────────────────────────────────────────────────────────
+writeCliFiles({
+  dir: join(ROOT, "cli"),
+  base: BASE,
+  free,
+  pro,
+  elements: MOTION_ELEMENTS,
+  price: PRO_PRICE_USD,
+  details: MOTION_DETAILS,
+  heroPicks,
+  fileOf,
+  titleOf: (m) => {
+    if (!MOTION_SEO[m.src]) throw new Error(`No title for ${m.src} in lib/motion-seo.ts`);
+    return MOTION_SEO[m.src].title;
+  },
+  codeOf: (m) => tidy(m.react ? codeOf(m) : trimShared(codeOf(m))),
+});
 
 // ── index.html: every free component on one page ────────────────────
 const tiles = free

@@ -1,0 +1,306 @@
+<!-- Follow Avatar, by DesignBookmark (https://designbookmark.com/motion/follow-avatar). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Follow Avatar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-2:rgba(255,255,255,.09);       /* chips, badges */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --muted:#9a9a9a;
+  --inverse:#fff;                       /* primary pills, thumbs, drops */
+  --on-inverse:#000;                    /* content on top of --inverse */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-sm:13px;
+  --fs-base:15px;
+  --fs-xl:17px;
+  --fw-bold:600;
+  --r-card:28px;
+  --r-pill:999px;
+  --spring-settle:280 22;      /* letting go, landing on a value: one small overshoot */
+  --spring-soft:260 24;        /* large moves: panels, sheets, the whole component shifting */
+  --spring-pop:520 16;         /* icon or number pop on select */
+  --spring-fade:420 32;        /* opacity and small slides */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-2:rgba(23,24,26,.07);
+  --text:#17181a;
+  --text-2:#3c3b37;
+  --muted:#6f6e68;
+  --inverse:#0e0f11;
+  --on-inverse:#f4f3f1;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+/* Avatars and card art: grainy mesh, mixed.
+   Three soft spots of colour melt over a main colour, under a fine grain.
+   Each family is turned a different way (--p1..3), so the light spot and the deep spot
+   never sit in the same corner twice and a row of them does not read as one recipe. */
+[data-av]{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),radial-gradient(70% 70% at var(--p1),var(--av-l) 0,transparent 70%),radial-gradient(60% 60% at var(--p2),var(--av-p) 0,transparent 70%),radial-gradient(75% 75% at var(--p3),var(--av-b) 0,transparent 72%),var(--av-a)!important;background-blend-mode:overlay,normal,normal,normal,normal!important}
+[data-av="1"]{--av-l:#ff8fd0;--av-a:#ff3fa6;--av-b:#6a35ff;--av-p:#ffd3ec;--p1:12.0% 10.0%;--p2:92.0% 8.0%;--p3:88.0% 96.0%}
+[data-av="2"]{--av-l:#7fe3ff;--av-a:#2b8cff;--av-b:#5a35ff;--av-p:#cdf3ff;--p1:102.9% 65.6%;--p2:34.6% 107.4%;--p3:-5.9% 29.2%}
+[data-av="3"]{--av-l:#d6ff5a;--av-a:#22d39a;--av-b:#0a8a8f;--av-p:#efffb0;--p1:65.6% -2.9%;--p2:107.4% 65.4%;--p3:29.2% 105.9%}
+[data-av="4"]{--av-l:#ffb866;--av-a:#ff4a5e;--av-b:#c31f86;--av-p:#ffe0b8;--p1:34.4% 102.9%;--p2:-7.4% 34.6%;--p3:70.8% -5.9%}
+[data-av="5"]{--av-l:#fff27a;--av-a:#ffa51f;--av-b:#ff4a2e;--av-p:#fff3bf;--p1:-3.6% 62.9%;--p2:34.6% -7.4%;--p3:108.8% 40.1%}
+[data-av="6"]{--av-l:#7dffea;--av-a:#1fa8ff;--av-b:#3a3cff;--av-p:#c9fff5;--p1:90.0% 12.0%;--p2:92.0% 92.0%;--p3:4.0% 88.0%}
+[data-av="7"]{--av-l:#ffd3f1;--av-a:#c07bff;--av-b:#ff4f9a;--av-p:#f0dcff;--p1:62.9% 103.6%;--p2:-7.4% 65.4%;--p3:40.1% -8.8%}
+[data-av="8"]{--av-l:#c2ffd6;--av-a:#2fe08a;--av-b:#0a9a6a;--av-p:#e2ffec;--p1:37.1% -3.6%;--p2:107.4% 34.6%;--p3:59.9% 108.8%}
+[data-av="9"]{--av-l:#ffe3b5;--av-a:#ff8a6a;--av-b:#ff3f86;--av-p:#ffe6d8;--p1:10.0% 88.0%;--p2:8.0% 8.0%;--p3:96.0% 12.0%}
+[data-av="10"]{--av-l:#bfa0ff;--av-a:#5a3cff;--av-b:#1a1ab0;--av-p:#e0d2ff;--p1:103.6% 37.1%;--p2:65.4% 107.4%;--p3:-8.8% 59.9%}
+[data-av="11"]{--av-l:#f6ff86;--av-a:#8ae83a;--av-b:#1fb86a;--av-p:#fbffc8;--p1:-2.9% 34.4%;--p2:65.4% -7.4%;--p3:105.9% 70.8%}
+[data-av="12"]{--av-l:#ffa3cd;--av-a:#e03cff;--av-b:#6a2cff;--av-p:#ffd2ea;--p1:88.0% 90.0%;--p2:8.0% 92.0%;--p3:12.0% 4.0%}
+
+/* Follow Avatar: a profile card. Follow and your avatar slides into the
+   button, then rises out of it in an arc and joins the front of the follower
+   stack while the others step aside and the count rolls up by one.
+   Read DESIGN.md first. Tokens only: no colours, small font sizes, strokes or shadows by hand. */
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,calc(100vw - 32px));padding:20px;border-radius:var(--r-card);background:var(--surface)}
+.who{display:flex;align-items:center;gap:14px}
+.pic{width:56px;height:56px;border-radius:50%;flex:none}
+.nm{display:grid;gap:2px;min-width:0}
+.nm b{font-size:var(--fs-xl);font-weight:var(--fw-bold);letter-spacing:-.01em;color:var(--text)}
+.nm span{font-size:var(--fs-sm);color:var(--muted)}
+.fans{position:relative;height:24px;margin:18px 0 18px}
+.face{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;will-change:transform}
+.count{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;height:24px;font-size:var(--fs-sm);color:var(--muted);will-change:transform}
+.num{display:inline-flex;color:var(--text);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums}
+.rc{display:inline-block;height:20px;overflow:hidden;width:.62em;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 18%,#000 82%,transparent 100%)}
+.rs{display:block;will-change:transform}
+.rs i,.cm{display:block;height:20px;line-height:20px;font-style:normal;text-align:center}
+.cm{display:inline-block;width:.3em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.follow{position:relative;display:block;width:100%;height:44px;border:0;border-radius:var(--r-pill);cursor:pointer;
+  background:var(--inverse);color:var(--on-inverse);font:var(--fw-bold) var(--fs-base) var(--font);letter-spacing:-.01em;transition:background .3s,color .3s;-webkit-tap-highlight-color:transparent}
+.follow[aria-pressed="true"]{background:var(--fill-2);color:var(--text)}
+.follow:focus-visible{outline:2px solid var(--text-2);outline-offset:2px}
+.roll{position:relative;display:block;height:20px;margin:0 auto;overflow:hidden}
+.roll span{position:absolute;left:0;right:0;top:0;line-height:20px;text-align:center;white-space:nowrap;will-change:transform,opacity}
+.me{z-index:2}
+
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="who">
+    <span class="pic" data-av="7"></span>
+    <span class="nm"><b>Maya Chen</b><span>@maya.studio</span></span>
+  </div>
+  <div class="fans" id="fans">
+    <span class="face" data-av="2"></span><span class="face" data-av="9"></span><span class="face" data-av="11"></span>
+    <span class="count" id="count"><span class="num" id="num" aria-hidden="true"></span><span class="word">followers</span></span>
+    <span class="sr" id="sr" aria-live="polite"></span>
+  </div>
+  <button class="follow" id="follow" aria-pressed="false"><span class="roll" id="label"></span></button>
+  <span class="face me" id="me" data-av="5" aria-hidden="true"></span>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Follow Avatar
+// Your face is one element that lives in the card and travels between two
+// homes: a spot inside the left end of the button, and the front of the
+// follower stack. U (0 = button, 1 = stack) is a spring; the face rides a
+// lerp between the two homes with an arc lifted on top (sin of U). The other
+// faces sit on their own x springs and step right to open the front slot just
+// before it lands; each face is cut where the face in front of it overlaps
+// (a mask follows the live positions), so the ring gap travels with them.
+// The count sits on digit drums and the last digit rolls when the face lands.
+(() => {
+  const { S, tune, step, clamp, spring, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const card = $('card'), fans = $('fans'), btn = $('follow'), me = $('me'), countEl = $('count'), labelEl = $('label'), sr = $('sr');
+  const faces = [...fans.querySelectorAll('.face')];
+  const T = { soft: spring('--spring-soft', '260 24'), pop: spring('--spring-pop', '520 16'), fade: spring('--spring-fade', '420 32'), settle: spring('--spring-settle', '280 22') };
+  const STEP = 17, SIZE = 24;
+
+  function roll(el, h) {
+    let items = [], cur = null;
+    return {
+      set(w) {
+        if (w === cur) return;
+        items.forEach(o => { if (!o.dead) { tune(o.y, 680, 42); tune(o.o, 680, 52); } o.y.t = -h; o.o.t = 0; o.dead = true; });
+        const sp = document.createElement('span'); sp.textContent = w; el.appendChild(sp);
+        const o = { el: sp, y: S(cur == null ? 0 : h), o: S(cur == null ? 1 : 0) };
+        tune(o.y, ...T.fade); tune(o.o, ...T.fade); o.y.t = 0; o.o.t = 1; items.push(o); cur = w;
+      },
+      step(dt) { items.forEach(o => { step(o.y, dt); step(o.o, dt); }); items = items.filter(o => { if (o.dead && o.o.x < .02) { o.el.remove(); return false; } return true; }); },
+      render() { items.forEach(o => { o.el.style.transform = `translateY(${o.y.x.toFixed(2)}px)`; const v = clamp(o.o.x, 0, 1); o.el.style.opacity = v.toFixed(3); o.el.style.filter = v > .98 ? '' : `blur(${((1 - v) * 2).toFixed(2)}px)`; }); },
+    };
+  }
+  const label = roll(labelEl, 20);
+
+  // digit drums for the count: 2,841
+  const numEl = $('num'), drums = [];
+  '2,841'.split('').forEach(ch => {
+    if (ch === ',') { const c = document.createElement('span'); c.className = 'cm'; c.textContent = ','; numEl.appendChild(c); return; }
+    const c = document.createElement('span'), s = document.createElement('span');
+    c.className = 'rc'; s.className = 'rs'; s.innerHTML = [...'0123456789'].map(d => `<i>${d}</i>`).join('');
+    c.appendChild(s); numEl.appendChild(c);
+    const y = S(+ch); tune(y, 300, 24); drums.push({ s, y });
+  });
+  let count = 2841;
+  function setCount(v) {
+    const str = String(v).padStart(4, '0');
+    drums.forEach((d, i) => after((drums.length - 1 - i) * .045, () => { d.y.t = +str[i]; }));
+    sr.textContent = `${v.toLocaleString('en-US')} followers`;
+  }
+
+  // ---------- springs ----------
+  const U = S(0); tune(U, 170, 20);                   // the trip between button and stack
+  const MS = S(0); tune(MS, ...T.pop);                // your face's scale
+  const MX = S(-10); tune(MX, ...T.settle);           // small slide inside the button
+  const SH = S(0); tune(SH, ...T.soft);               // others stepping aside: 0 or 1 slot
+  const LP = S(1); tune(LP, ...T.pop);                // landing pop
+  const CX = S((faces.length - 1) * STEP + SIZE + 8); tune(CX, ...T.soft);              // the count line slides with the stack
+  const fx = faces.map(() => S(0)); fx.forEach(s => tune(s, ...T.soft));
+  let on = false, busy = false, clock = 0, userUntil = 0, landed = false;
+
+  function home() {                                    // both homes in card coordinates
+    return {
+      bx: btn.offsetLeft + 12, by: btn.offsetTop + (btn.offsetHeight - SIZE) / 2,
+      sx: fans.offsetLeft, sy: fans.offsetTop,
+    };
+  }
+  function follow() {
+    on = true; btn.setAttribute('aria-pressed', 'true'); label.set('Following'); landed = false;
+    U.x = U.t = 0; U.v = 0; MX.x = -12; MX.t = 0; MS.x = 0; MS.t = 1;   // slides into the button
+    after(.34, () => { U.t = 1; });                                     // and lifts out toward the stack
+    after(.42, () => { SH.t = 1; });                                    // the stack opens its front slot
+  }
+  function unfollow() {
+    on = false; btn.setAttribute('aria-pressed', 'false'); label.set('Follow'); landed = false;
+    U.t = 0; SH.t = 0; count -= 1; setCount(count);
+    after(.55, () => { MS.t = 0; MX.t = -12; });                        // sinks into the button and is gone
+  }
+  function toggle() { if (busy) return; busy = true; (on ? unfollow : follow)(); after(.6, () => { busy = false; }); }
+  btn.addEventListener('click', () => { userUntil = clock + 6; toggle(); });
+
+  label.set('Follow'); sr.textContent = '2,841 followers';
+  (function auto() { if (clock >= userUntil) toggle(); after(on ? 2.4 : 2.8, auto); })();
+
+  function press(any) {
+    const root = any.getRootNode(), ease = 'cubic-bezier(.23,1,.32,1)';
+    root.addEventListener('pointerdown', e => {
+      const b = e.target.closest && e.target.closest('button'); if (!b || b.disabled) return;
+      b._pa && b._pa.cancel(); b._pa = b.animate([{ scale: '1' }, { scale: '.97' }], { duration: 120, easing: ease, fill: 'forwards' });
+      const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); b._pa && b._pa.cancel(); b._pa = b.animate([{ scale: '.97' }, { scale: '1' }], { duration: 220, easing: ease }); };
+      addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+  }
+  press(btn);
+
+  Motion.register({
+    frame(dt) {
+      clock += dt;
+      fx.forEach((s, i) => { s.t = (i + SH.t) * STEP; step(s, dt); });
+      CX.t = (faces.length - 1 + SH.t) * STEP + SIZE + 8;
+      [U, MS, MX, SH, LP, CX].forEach(s => step(s, dt)); drums.forEach(d => step(d.y, dt)); label.step(dt);
+      if (on && !landed && U.x > .97) { landed = true; LP.x = 1.22; count += 1; setCount(count); }
+    },
+    render() {
+      const h = home(), u = clamp(U.x, -.05, 1.05);
+      const x = h.bx + (h.sx - h.bx) * u + MX.x * (1 - clamp(u * 3, 0, 1));
+      const y = h.by + (h.sy - h.by) * u - Math.sin(Math.PI * clamp(u, 0, 1)) * 26;
+      const sc = Math.max(0, MS.x) * (on && landed ? LP.x : 1);
+      me.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+      me.style.opacity = clamp(MS.x * 2, 0, 1).toFixed(3);
+      // the stack, each face cut where the one in front overlaps it
+      const meIn = MS.x > .3 && u > .6;
+      let prev = meIn ? { x: x - h.sx, y: y - h.sy } : null;
+      faces.forEach((f, i) => {
+        const fxv = fx[i].x;
+        f.style.transform = `translateX(${fxv.toFixed(2)}px)`;
+        if (prev) {
+          const dx = prev.x - fxv + 12, dy = prev.y + 12;
+          const m = `radial-gradient(circle 14px at ${dx.toFixed(2)}px ${dy.toFixed(2)}px,transparent 13.5px,#000 14px)`; f.style.webkitMaskImage = f.style.maskImage = m;
+        } else { f.style.webkitMaskImage = f.style.maskImage = ''; }
+        prev = { x: fxv, y: 0 };
+      });
+      countEl.style.transform = `translateX(${CX.x.toFixed(2)}px)`;
+      drums.forEach(d => { d.s.style.transform = `translateY(${(-d.y.x * 20).toFixed(2)}px)`; });
+      label.render();
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

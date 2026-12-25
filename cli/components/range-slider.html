@@ -1,0 +1,203 @@
+<!-- Range Slider, by DesignBookmark (https://designbookmark.com/motion/range-slider). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Range Slider</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --inverse:#fff;                       /* primary pills, thumbs, drops */
+  --on-inverse:#000;                    /* content on top of --inverse */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-xs:12px;
+  --fs-sm:13px;
+  --fs-lg:16px;
+  --fw-medium:500;
+  --fw-bold:600;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-3:rgba(23,24,26,.12);
+  --text:#17181a;
+  --muted:#6f6e68;
+  --inverse:#0e0f11;
+  --on-inverse:#f4f3f1;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Range Slider: two thumbs set a price range. A bubble rides over each
+   thumb and leans into its motion; when the thumbs come close the two
+   bubbles melt into one that shows the whole range. */
+.rng{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 48px));padding:18px 20px 24px;border-radius:24px;background:var(--surface);font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;}
+.head{display:flex;align-items:baseline;gap:8px}
+.head b{font-size:var(--fs-lg);font-weight:var(--fw-medium);color:var(--text)}
+.head span{font-size:var(--fs-xs);color:var(--muted)}
+.area{position:relative;height:28px;margin-top:52px;touch-action:none}
+.track{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:var(--fill-3)}
+.fill{position:absolute;top:0;height:4px;border-radius:2px;background:var(--inverse)}
+.th{position:absolute;top:0;left:0;width:28px;height:28px;margin-left:-14px;padding:0;border:0;border-radius:50%;background:var(--inverse);cursor:grab;touch-action:none;will-change:transform}
+.th:active{cursor:grabbing}
+.tip{position:absolute;left:0;bottom:40px;padding:5px 10px;border-radius:10px;background:var(--inverse);color:var(--on-inverse);font-size:var(--fs-sm);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums;white-space:nowrap;transform-origin:50% 100%;will-change:transform,opacity}
+
+</style>
+</head>
+<body>
+<div class="rng" id="rng">
+  <div class="head"><b>Price</b><span>per night</span></div>
+  <div class="area" id="area">
+    <span class="tip" id="ta"></span><span class="tip" id="tb"></span><span class="tip both" id="tm"></span>
+    <div class="track" id="track"><span class="fill" id="fill"></span></div>
+    <button class="th" id="a" role="slider" aria-label="Minimum price" aria-valuemin="0" aria-valuemax="1000"></button>
+    <button class="th" id="b" role="slider" aria-label="Maximum price" aria-valuemin="0" aria-valuemax="1000"></button>
+  </div>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Range Slider
+// Each thumb follows its value on a spring, and its bubble tilts and
+// stretches with the thumb's speed. Closer than a bubble's width, a merge
+// spring fades the two bubbles into one centred bubble with the full range.
+// Drag either thumb; on its own it glides between a few ranges.
+(() => {
+  const { S, step, clamp, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const area = $('area'), fill = $('fill'), A = $('a'), B = $('b'), ta = $('ta'), tb = $('tb'), tm = $('tm');
+  const MAX = 1000;
+  // thumbs never get closer than 34px, whatever the track width
+  const gapV = () => 34 / Math.max(1, area.clientWidth) * MAX;
+  const va = S(240, 260, 24), vb = S(640, 260, 24), M = S(0, 300, 26);
+  let clock = 0, userUntil = 0, drag = null;
+  const W = () => area.clientWidth;
+  const money = v => '$' + Math.round(v / 10) * 10;
+
+  function bind(el, s, isA) {
+    el.addEventListener('pointerdown', e => { drag = { s, isA }; el.setPointerCapture(e.pointerId); userUntil = clock + 1e9; });
+    el.addEventListener('pointermove', e => {
+      if (!drag || drag.s !== s) return;
+      const r = area.getBoundingClientRect();
+      let v = clamp((e.clientX - r.left) / r.width * MAX, 0, MAX);
+      v = isA ? Math.min(v, vb.t - gapV()) : Math.max(v, va.t + gapV());
+      s.t = v;
+    });
+    const end = () => { if (drag && drag.s === s) { drag = null; userUntil = clock + 5; } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowRight' ? 20 : e.key === 'ArrowLeft' ? -20 : 0; if (!d) return;
+      e.preventDefault(); userUntil = clock + 6;
+      s.t = isA ? clamp(s.t + d, 0, vb.t - gapV()) : clamp(s.t + d, va.t + gapV(), MAX);
+    });
+  }
+  bind(A, va, true); bind(B, vb, false);
+  const PLAN = [[180, 820], [380, 520], [420, 540], [120, 460], [240, 640]];
+  let n = 0;
+  (function auto() { if (clock >= userUntil) { const [a, b] = PLAN[n++ % PLAN.length]; const g = gapV(), m = (a + b) / 2; va.t = Math.min(a, m - g / 2); vb.t = Math.max(b, m + g / 2); } after(1.6, auto); })();
+
+  Motion.register({
+    frame(dt) { clock += dt; [va, vb, M].forEach(s => step(s, dt)); },
+    render() {
+      const w = W(), xa = va.x / MAX * w, xb = vb.x / MAX * w;
+      A.style.transform = `translateX(${xa.toFixed(2)}px)`;
+      B.style.transform = `translateX(${xb.toFixed(2)}px)`;
+      A.setAttribute('aria-valuenow', Math.round(va.x)); B.setAttribute('aria-valuenow', Math.round(vb.x));
+      fill.style.left = xa.toFixed(2) + 'px'; fill.style.width = Math.max(0, xb - xa).toFixed(2) + 'px';
+      ta.textContent = money(va.x); tb.textContent = money(vb.x); tm.textContent = money(va.x) + ' – ' + money(vb.x);
+      const need = (ta.offsetWidth + tb.offsetWidth) / 2 + 8;
+      M.t = xb - xa < need ? 1 : 0;
+      const m = clamp(M.x, 0, 1);
+      const tipAt = (el, x, vel, o, sc) => {
+        const tilt = clamp(vel / MAX * w * -.02, -12, 12);
+        el.style.opacity = o.toFixed(3);
+        el.style.transform = `translateX(${(x - el.offsetWidth / 2).toFixed(2)}px) rotate(${tilt.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+      };
+      // separate bubbles slide toward the middle as they fade into the merged one
+      const mid = (xa + xb) / 2;
+      tipAt(ta, xa + (mid - xa) * m, va.v, 1 - m, 1 - .2 * m);
+      tipAt(tb, xb + (mid - xb) * m, vb.v, 1 - m, 1 - .2 * m);
+      tipAt(tm, mid, (va.v + vb.v) / 2, m, .8 + .2 * m);
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

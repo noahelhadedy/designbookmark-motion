@@ -1,0 +1,240 @@
+<!-- Parallax Ticket, by DesignBookmark (https://designbookmark.com/motion/parallax-ticket). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parallax Ticket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-1:rgba(255,255,255,.05);       /* tiles, fields */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --muted-2:#828282;
+  --white:#fff;
+  --rim:transparent;          /* no strokes anywhere */ /* 1px inner edge on surfaces */
+  --sh:0;                               /* drop shadow strength multiplier; 0 = no shadows anywhere */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-2xs:11px;
+  --fs-xs:12px;
+  --fs-sm:13px;
+  --fs-lg:16px;
+  --fw-medium:500;
+  --fw-bold:600;
+  --r-card:28px;
+  --ticket-tilt:14;            /* deg */
+  --ticket-depth:12;           /* px of parallax for the front layer */
+  --ticket-flip:170 15;        /* flip spring, a little overshoot */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-1:rgba(23,24,26,.04);
+  --text:#17181a;
+  --muted:#6f6e68;
+  --muted-2:#85847e;
+  --rim:transparent;
+  --sh:0;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Parallax Ticket: layered card that tilts with depth and flips to its back */
+.t-stage{position:absolute;left:50%;top:50%;width:264px;height:356px;margin:-178px 0 0 -132px;perspective:900px}
+.ticket{position:relative;width:100%;height:100%;transform-style:preserve-3d;cursor:pointer;outline:none;will-change:transform}
+.side{
+  position:absolute;inset:0;border-radius:var(--r-card);background:var(--surface);overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  box-shadow:0 0 0 1px var(--rim) inset,0 40px 70px -30px rgba(0,0,0,calc(.95*var(--sh)));
+}
+.back{transform:rotateY(180deg)}
+.layer{position:absolute;inset:0;will-change:transform;pointer-events:none}
+.l-bg{inset:-20px;background-image:linear-gradient(var(--fill-1) 1px,transparent 1px),linear-gradient(90deg,var(--fill-1) 1px,transparent 1px);background-size:24px 24px}
+/* Simplified: just the picture, the title and one line. */
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.5))}
+.l-text{padding:24px}
+.title{position:absolute;left:24px;bottom:62px;font-size:44px;line-height:.95;font-weight:var(--fw-bold);letter-spacing:-.04em;color:#fff}
+.meta{position:absolute;left:24px;right:24px;bottom:26px;display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sm);color:rgba(255,255,255,.75)}
+.meta b{color:#fff;font-weight:var(--fw-medium);font-variant-numeric:tabular-nums}
+.glare{position:absolute;inset:0;pointer-events:none;opacity:var(--g,0);
+  background:radial-gradient(240px circle at var(--gx,50%) var(--gy,30%),rgba(255,255,255,.22),transparent 60%);mix-blend-mode:screen}
+
+.back{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
+.qr{width:168px;height:168px;border-radius:18px;background:var(--white);padding:12px}
+.qr svg{width:100%;height:100%;display:block}
+.seat{display:flex;gap:22px;text-align:center}
+.seat div{font-size:var(--fs-2xs);color:var(--muted)}
+.seat b{display:block;font-size:var(--fs-lg);font-weight:var(--fw-bold);color:var(--text);margin-top:2px}
+.flip-hint{font-size:var(--fs-xs);color:var(--muted-2)}
+
+/* Front image (Recraft, generated for Motion Studies) */
+.l-bg{background:#000 url(https://designbookmark.com/motion-src/shared/img/hills-8.webp) center/cover no-repeat}
+
+</style>
+</head>
+<body>
+<div class="t-stage" id="stage">
+  <div class="ticket" id="ticket" role="button" tabindex="0" aria-pressed="false" aria-label="Motion Night ticket. Press to flip">
+    <div class="side front">
+      <div class="layer l-bg" data-depth=".25"></div>
+      <div class="shade"></div>
+      <div class="layer l-text" data-depth=".9">
+        <div class="title">Motion<br>Night</div>
+        <div class="meta">
+          <span>Oct 30 · 20:00 · Lisbon</span>
+          <b>No. 0042</b>
+        </div>
+      </div>
+      <div class="glare" id="glare"></div>
+    </div>
+    <div class="side back">
+      <div class="qr" id="qr"></div>
+      <div class="seat"><div>Row<b>C</b></div><div>Seat<b>12</b></div><div>Gate<b>2</b></div></div>
+      <span class="flip-hint">Tap to flip back</span>
+    </div>
+  </div>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Parallax Ticket
+// The card tilts toward the cursor; each layer moves by its own depth, so the green orb,
+// the title and the VIP badge separate in space. A glare follows the cursor.
+// Click flips it on a spring that overshoots a little, showing the QR on the back.
+// Untouched, it floats gently so the depth is visible even without a cursor.
+(() => {
+  const { S, tune, step, clamp, spring, num } = Motion;
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), ticket = $('ticket'), glare = $('glare');
+  const layers = [...ticket.querySelectorAll('.layer')].map(el => ({ el, depth: parseFloat(el.dataset.depth) }));
+
+  const T = { tilt: num('--ticket-tilt', 14), depth: num('--ticket-depth', 18), flip: spring('--ticket-flip', '170 15') };
+
+  // a QR-looking pattern: three finder squares and a stable pseudo random field
+  (function qr() {
+    const N = 25; let seed = 42, cells = '';
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const finder = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7" fill="#000"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#000"/>`;
+    const inFinder = (x, y) => (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!inFinder(x, y) && rnd() > .52) cells += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+    $('qr').innerHTML = `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges"><g fill="#000">${cells}</g>${finder(0, 0)}${finder(N - 7, 0)}${finder(0, N - 7)}</svg>`;
+  })();
+
+  const RX = S(0, 220, 18), RY = S(0, 220, 18), F = S(0, ...T.flip), G = S(0, 300, 26), LIFT = S(1, 300, 18);
+  let hover = false, nx = 0, ny = 0, flipped = false, clock = 0, gx = 50, gy = 30;
+
+  stage.addEventListener('pointermove', e => {
+    const r = stage.getBoundingClientRect();
+    nx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1);
+    ny = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1);
+    gx = (nx + 1) * 50; gy = (ny + 1) * 50;
+    hover = true;
+  });
+  stage.addEventListener('pointerleave', () => { hover = false; });
+  stage.addEventListener('pointerdown', () => { LIFT.t = .97; });
+  addEventListener('pointerup', () => { LIFT.t = 1; });
+
+  function flip() {
+    flipped = !flipped;
+    F.t = flipped ? 180 : 0;
+    LIFT.v += 1.5;
+    ticket.setAttribute('aria-pressed', flipped);
+  }
+  ticket.addEventListener('click', flip);
+  ticket.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+
+  Motion.register({
+    frame(dt) {
+      clock += dt;
+      if (hover) { RX.t = -ny * T.tilt; RY.t = nx * T.tilt; G.t = 1; }
+      else { RX.t = Math.sin(clock * .9) * 4; RY.t = Math.cos(clock * .7) * 7; G.t = .25; }
+      [RX, RY, F, G, LIFT].forEach(s => step(s, dt));
+    },
+    render() {
+      ticket.style.transform = `rotateX(${RX.x}deg) rotateY(${RY.x + F.x}deg) scale(${LIFT.x})`;
+      // parallax: layers slide by depth against the tilt
+      const ox = RY.x / T.tilt, oy = -RX.x / T.tilt;
+      layers.forEach(l => { l.el.style.transform = `translate(${ox * T.depth * l.depth}px,${oy * T.depth * l.depth}px)`; });
+      glare.style.setProperty('--g', clamp(G.x, 0, 1));
+      glare.style.setProperty('--gx', (hover ? gx : 50 + ox * 30) + '%');
+      glare.style.setProperty('--gy', (hover ? gy : 30 + oy * 30) + '%');
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

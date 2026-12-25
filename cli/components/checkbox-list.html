@@ -1,0 +1,178 @@
+<!-- Checkbox List, by DesignBookmark (https://designbookmark.com/motion/checkbox-list). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkbox List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --green:#34d17a;
+  --on-green:#04140a;                   /* text and checks on --green, same in both themes */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-xs:12px;
+  --fs-base:15px;
+  --fs-lg:16px;
+  --fw-bold:600;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-3:rgba(23,24,26,.12);
+  --text:#17181a;
+  --muted:#6f6e68;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Checkbox List: a box fills with a pop, the check draws itself, and a line
+   runs across the task from left to right while the text dims. The done
+   count rolls. */
+.todo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 48px));padding:14px 16px 8px;border-radius:24px;background:var(--surface);font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;}
+.hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.hd b{font-size:var(--fs-lg);font-weight:var(--fw-bold);color:var(--text)}
+.cnt{display:inline-flex;align-items:baseline;gap:4px;font-size:var(--fs-xs);color:var(--muted)}
+.cnt .col{display:inline-block;height:16px;overflow:hidden;line-height:16px;color:var(--text);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums}
+.cnt .col span{display:block;height:16px;will-change:transform}
+ul{list-style:none}
+li{display:flex;align-items:center;gap:12px;height:48px;cursor:pointer}
+.cb{position:relative;width:24px;height:24px;flex:none;padding:0;border:0;border-radius:8px;background:var(--fill-3);cursor:pointer;display:grid;place-items:center;will-change:transform}
+.cb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke:var(--on-green);stroke-width:2.8}
+.t{position:relative;font-size:var(--fs-base);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .3s}
+li.done .t{color:var(--muted)}
+.strike{position:absolute;left:0;top:50%;height:1.5px;margin-top:-.75px;width:0;background:var(--muted);border-radius:1px}
+
+</style>
+</head>
+<body>
+<div class="todo" id="todo">
+  <div class="hd"><b>Today</b><span class="cnt"><span class="col" id="col"></span> of 4 done</span></div>
+  <ul id="list"><li><button class="cb" role="checkbox" aria-checked="false" aria-label="Pick the colour palette"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg></button><span class="t">Pick the colour palette<i class="strike"></i></span></li><li><button class="cb" role="checkbox" aria-checked="false" aria-label="Draft the onboarding flow"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg></button><span class="t">Draft the onboarding flow<i class="strike"></i></span></li><li><button class="cb" role="checkbox" aria-checked="false" aria-label="Review spring timings"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg></button><span class="t">Review spring timings<i class="strike"></i></span></li><li><button class="cb" role="checkbox" aria-checked="false" aria-label="Send the build to Sara"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8"/></svg></button><span class="t">Send the build to Sara<i class="strike"></i></span></li></ul>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Checkbox List
+// Each row has a fill spring (box goes green), a pop spring, a check that
+// draws by its dash offset a moment later, and a strike spring that runs a
+// line under the text from the left. The count above rolls on digit spans.
+(() => {
+  const { S, step, clamp, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const col = $('col');
+  for (let i = 0; i <= 4; i++) { const s = document.createElement('span'); s.textContent = i; col.appendChild(s); }
+  const rows = [...document.querySelectorAll('#list li')].map(li => {
+    const cb = li.querySelector('.cb'), path = li.querySelector('path'), strike = li.querySelector('.strike');
+    path.style.strokeDasharray = 18;
+    return { li, cb, path, strike, on: false, f: S(0, 300, 24), p: S(1, 520, 13), c: S(0, 160, 20), k: S(0, 140, 22) };
+  });
+  const CNT = S(0, 260, 22);
+  let clock = 0, userUntil = 0;
+
+  function toggle(r) {
+    r.on = !r.on;
+    r.cb.setAttribute('aria-checked', r.on); r.li.classList.toggle('done', r.on);
+    r.f.t = r.on ? 1 : 0; r.p.x = r.on ? .7 : .85; r.p.v = 5;
+    if (r.on) { after(.08, () => { if (r.on) r.c.t = 1; }); after(.16, () => { if (r.on) r.k.t = 1; }); }
+    else { r.c.t = 0; r.k.t = 0; }
+    CNT.t = rows.filter(x => x.on).length;
+  }
+  rows.forEach(r => r.li.addEventListener('click', () => { userUntil = clock + 8; toggle(r); }));
+  const PLAN = [0, 2, 1, 3, 2, 0, 1, 3];
+  let n = 0;
+  (function auto() { if (clock >= userUntil) toggle(rows[PLAN[n++ % PLAN.length]]); after(1.1, auto); })();
+
+  Motion.register({
+    frame(dt) { clock += dt; step(CNT, dt); rows.forEach(r => { step(r.f, dt); step(r.p, dt); step(r.c, dt); step(r.k, dt); }); },
+    render() {
+      [...col.children].forEach(s => { s.style.transform = `translateY(${(-16 * CNT.x).toFixed(2)}px)`; });
+      rows.forEach(r => {
+        const f = clamp(r.f.x, 0, 1);
+        r.cb.style.background = f > .01 ? `color-mix(in srgb, var(--green) ${(f * 100).toFixed(1)}%, var(--fill-3))` : '';
+        r.cb.style.transform = `scale(${r.p.x.toFixed(4)})`;
+        r.path.style.strokeDashoffset = (18 * (1 - clamp(r.c.x, 0, 1))).toFixed(2);
+        r.strike.style.width = (clamp(r.k.x, 0, 1) * 100).toFixed(2) + '%';
+      });
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

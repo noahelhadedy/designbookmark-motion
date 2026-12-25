@@ -1,0 +1,183 @@
+<!-- Copy Button, by DesignBookmark (https://designbookmark.com/motion/copy-button). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copy Button</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-2:rgba(255,255,255,.09);       /* chips, badges */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --green-text:#3ce085;
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-sm:13px;
+  --fw-medium:500;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-2:rgba(23,24,26,.07);
+  --text:#17181a;
+  --muted:#6f6e68;
+  --green-text:#15803d;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Copy Button: a command line with a Copy button. Copy swaps its icon for a
+   check, the word rolls up to Copied and the button grows to fit. */
+.cmd{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:18px;background:var(--surface);
+  width:min(320px,calc(100vw - 48px));
+  font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;
+}
+code{flex:1;min-width:0;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:var(--fs-sm);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dim{color:var(--muted)}
+.cp{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 10px;border:0;border-radius:12px;background:var(--fill-2);color:var(--text);cursor:pointer;font:inherit;font-size:var(--fs-sm);font-weight:var(--fw-medium);overflow:hidden;flex:none}
+.ic{position:relative;width:18px;height:18px;flex:none}
+.ic svg{position:absolute;inset:0;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;will-change:transform,opacity}
+.i-ok{color:var(--green-text);stroke-width:2.4}
+.roll{position:relative;height:18px;overflow:hidden;display:block}
+.w{display:flex;flex-direction:column;will-change:transform}
+.w b{display:block;height:18px;line-height:18px;font-weight:var(--fw-medium);white-space:nowrap}
+.w b+b{color:var(--green-text)}
+
+</style>
+</head>
+<body>
+<div class="cmd" id="cmd">
+  <code><span class="dim">$</span> npm i motion-kit</code>
+  <button class="cp" id="cp" aria-label="Copy command">
+    <span class="ic">
+      <svg class="i-copy" id="iCopy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="3"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/></svg>
+      <svg class="i-ok" id="iOk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    </span>
+    <span class="roll" id="roll"><span class="w" id="w"><b>Copy</b><b>Copied</b></span></span>
+  </button>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Copy Button
+// Click: the copy icon shrinks and turns away while a check pops in, the word
+// rolls up from Copy to Copied and the button's width springs to fit it.
+// After a moment it rolls back.
+(() => {
+  const { S, step, clamp, after, cancel } = Motion;
+  const $ = id => document.getElementById(id);
+  const cp = $('cp'), iCopy = $('iCopy'), iOk = $('iOk'), roll = $('roll'), w = $('w');
+  const [a, b] = w.children;
+  const R = S(0, 260, 20), I = S(0, 420, 18), RW = S(0, 300, 24);
+  let on = false, timer = null, clock = 0, userUntil = 0;
+  const widths = () => [a.offsetWidth, b.offsetWidth];
+
+  function copy() {
+    on = true; R.t = 1; I.t = 1; RW.t = widths()[1];
+    if (timer) cancel(timer);
+    timer = after(1.8, () => { on = false; R.t = 0; I.t = 0; RW.t = widths()[0]; });
+  }
+  cp.addEventListener('click', e => {
+    userUntil = clock + 6; copy();
+    if (!e.isTrusted) return;
+    // only a real click touches the clipboard, never the autoplay
+    try { navigator.clipboard.writeText('npm i motion-kit').catch(() => {}); } catch (e) {}
+  });
+  (function auto() { if (clock >= userUntil && !on) copy(); after(3.4, auto); })();
+
+  Motion.register({
+    frame(dt) {
+      clock += dt;
+      if (!RW.x) { RW.x = RW.t = widths()[0]; }
+      [R, I, RW].forEach(s => step(s, dt));
+    },
+    render() {
+      roll.style.width = RW.x.toFixed(2) + 'px';
+      w.style.transform = `translateY(${(-18 * R.x).toFixed(2)}px)`;
+      const i = clamp(I.x, -.2, 1.2);
+      iCopy.style.opacity = clamp(1 - i * 1.6, 0, 1).toFixed(3);
+      iCopy.style.transform = `scale(${(1 - .5 * clamp(i, 0, 1)).toFixed(3)}) rotate(${(-40 * clamp(i, 0, 1)).toFixed(1)}deg)`;
+      iOk.style.opacity = clamp(i * 1.6 - .4, 0, 1).toFixed(3);
+      iOk.style.transform = `scale(${(.4 + .6 * i).toFixed(3)})`;
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

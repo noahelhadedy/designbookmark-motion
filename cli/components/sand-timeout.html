@@ -1,0 +1,305 @@
+<!-- Sand Timeout, by DesignBookmark (https://designbookmark.com/motion/sand-timeout). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand Timeout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-2:rgba(255,255,255,.09);       /* chips, badges */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --muted:#9a9a9a;
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-md:14px;
+  --r-pill:999px;
+  --r-sheet:24px;                       /* large panels */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-2:rgba(23,24,26,.07);
+  --text:#17181a;
+  --text-2:#3c3b37;
+  --muted:#6f6e68;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Sand timeout: "Still there?" crumbles into sand as the session runs out. The round grey button pours
+   every grain back up into its own place and the clock starts again.
+   Read DESIGN.md first. Tokens only: no colours, small font sizes, strokes or shadows by hand. */
+/* Technique: falling sand cellular automaton. The question is cut into 2px grains; from the top down they
+   drop into a grid where each one falls, slides off its neighbours and piles up under its own letter. */
+.w{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 32px))}
+.card{background:var(--surface);border-radius:var(--r-sheet);padding:20px 20px 16px}
+#cv{display:block;width:100%;height:128px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.t{position:relative;flex:none;width:48px;height:20px;font-size:var(--fs-md);line-height:20px;color:var(--muted);font-variant-numeric:tabular-nums}
+.t span{position:absolute;left:0;top:0;white-space:nowrap}
+.stay{flex:none;width:40px;height:40px;padding:0;border:0;border-radius:var(--r-pill);background:var(--fill-2);color:var(--text);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stay:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+.stay svg{width:18px;height:18px}
+
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="card">
+    <canvas id="cv" role="img" aria-label="Still there? The letters crumble into sand as the session runs out."></canvas>
+    <div class="row">
+      <span class="t" aria-hidden="true"><span id="t0">0:15</span><span id="t1"></span></span>
+      <button class="stay" id="stay" aria-label="Stay signed in"><svg id="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 3.6v4.8h4.8"/></svg></button>
+    </div>
+  </div>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Sand timeout
+(() => {
+const { S, tune, step, clamp, token } = Motion;
+const $ = id => document.getElementById(id);
+const sp = (x, k, c) => { const s = S(x, k, c); tune(s, k, c); return s; };
+const cv = $('cv'), ctx = cv.getContext('2d'), btn = $('stay'), ico = $('ico'), tNew = $('t0'), tOld = $('t1');
+const CELL = 2, T = 15, TEXT = 'Still there?', K = 170, C = 22;
+let W = 0, H = 0, dpr = 1, cols = 0, rows = 0, grid = null, grains = [], queue = [], released = 0;
+let orig = null, live = null, lg = null, shades = [], fs = 44, themeKey = '';
+let clock = 0, t0 = 0, userUntil = 0, tick = 0, state = 'run', outAt = 0, pending = false;
+const press = sp(1, 600, 24), turn = sp(0, 46, 12), roll = sp(1, 420, 32);   // the turn lasts about as long as the climb
+let shown = '0:15', rollDir = 1;
+const touch = () => { userUntil = clock + 7; };
+
+const ink = g => {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, orig.width, orig.height);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.font = `600 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+  g.fillStyle = token('--text'); g.letterSpacing = '-0.5px';
+  g.fillText(TEXT, 0, Math.round(fs * .92) + 2);
+};
+function build() {
+  const r = cv.getBoundingClientRect(); if (!r.width) return;
+  W = r.width; H = r.height; dpr = Math.min(2, Math.round(devicePixelRatio || 1));
+  cv.width = W * dpr; cv.height = H * dpr;
+  cols = Math.floor(W / CELL); rows = Math.floor(H / CELL);
+  grid = new Int32Array(cols * rows);
+  orig = document.createElement('canvas'); orig.width = cv.width; orig.height = cv.height;
+  const g = orig.getContext('2d', { willReadFrequently: true });
+  const font = getComputedStyle(document.body).fontFamily;
+  fs = 44; g.font = `600 ${fs}px ${font}`;
+  while (g.measureText(TEXT).width > W - 4 && fs > 20) { fs--; g.font = `600 ${fs}px ${font}`; }
+  ink(g);
+  shades = [token('--text'), token('--text-2'), token('--muted')];
+  themeKey = shades.join();
+  // every 2px cell that holds ink becomes a grain
+  const s = CELL * dpr, d = g.getImageData(0, 0, orig.width, orig.height).data;
+  grains = [];
+  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+    let m = 0;
+    for (let yy = cy * s; yy < cy * s + s; yy++) for (let xx = cx * s; xx < cx * s + s; xx++) m = Math.max(m, d[(yy * orig.width + xx) * 4 + 3]);
+    if (m > 24) grains.push({ hx: cx, hy: cy, x: cx, y: cy, st: 0, sh: Math.random() < .55 ? 0 : Math.random() < .75 ? 1 : 2, px: 0, py: 0, vx: 0, vy: 0, acc: 0, fall: 0, at: 0, ord: 0 });
+  }
+  // the top crumbles first, but loosely, so the letters break up instead of being sliced
+  grains.forEach(q => q.key = q.hy + Math.random() * 17);
+  queue = grains.slice().sort((a, b) => a.key - b.key);
+  queue.forEach((q, i) => q.ord = i);
+  live = document.createElement('canvas'); live.width = orig.width; live.height = orig.height; lg = live.getContext('2d');
+  lg.drawImage(orig, 0, 0);
+  released = 0; t0 = clock; state = 'run'; pending = false;
+  // a rebuild starts the clock again, so the time snaps back with it
+  shown = `0:${T}`; tNew.textContent = shown; tOld.textContent = ''; roll.x = roll.t = 1; roll.v = 0;
+}
+new ResizeObserver(build).observe(cv);
+(document.fonts ? document.fonts.load('600 44px Inter').then(() => document.fonts.ready) : Promise.resolve()).then(build);
+
+const at = (x, y) => (x < 0 || x >= cols || y >= rows) ? -1 : grid[y * cols + x];
+const cellOf = g => [g.hx * CELL * dpr, g.hy * CELL * dpr, CELL * dpr, CELL * dpr];
+
+// A theme switch repaints the ink in place, so the sand keeps falling where it was.
+function recolour() {
+  shades = [token('--text'), token('--text-2'), token('--muted')];
+  if (!orig) return;
+  ink(orig.getContext('2d'));
+  lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, live.width, live.height); lg.drawImage(orig, 0, 0);
+  for (const q of grains) if (q.st !== 0) { const [x, y, s] = cellOf(q); lg.clearRect(x, y, s, s); }
+}
+
+// The time rolls: up on every tick, down when Stay signed in winds it back.
+function setTime(s, dir) {
+  if (s === shown) return;
+  shown = s; tOld.textContent = tNew.textContent; tNew.textContent = s;
+  rollDir = dir; roll.x = 0; roll.v = 0; roll.t = 1;
+}
+
+function release(g) {
+  if (grid[g.hy * cols + g.hx]) return false;             // a falling grain is passing, wait
+  g.st = 1; g.x = g.hx; g.y = g.hy; g.fall = 0; g.acc = 0; grid[g.y * cols + g.x] = 1;
+  const [x, y, s] = cellOf(g); lg.clearRect(x, y, s, s);
+  return true;
+}
+function caTick() {
+  if (state === 'run') {
+    const n = Math.floor(queue.length * clamp((clock - t0) / T, 0, 1));
+    while (released < n && release(queue[released])) released++;
+    if (released >= queue.length && clock - t0 >= T) { state = 'out'; outAt = clock; btn.setAttribute('aria-label', 'Sign in again'); }
+  }
+  const sand = grains.filter(g => g.st === 1).sort((a, b) => b.y - a.y);
+  for (const g of sand) {
+    g.fall = Math.min(g.fall + .09, 3); g.acc += g.fall;
+    let steps = 1 + Math.floor(g.acc); g.acc %= 1;
+    while (steps--) {
+      const dir = Math.random() < .5 ? -1 : 1;
+      let nx = g.x, ny = g.y + 1;
+      if (at(nx, ny) !== 0) { nx = g.x + dir; if (at(nx, ny) !== 0) { nx = g.x - dir; if (at(nx, ny) !== 0) { g.fall = 0; g.acc = 0; break; } } }
+      grid[g.y * cols + g.x] = 0; g.x = nx; g.y = ny; grid[ny * cols + nx] = 1;
+    }
+  }
+}
+function pour() {
+  pending = false;
+  if (state === 'pour' || !grains.length) return;
+  if (press.x > .985) press.v -= 2.4;                     // a key press or the demo still dips the button
+  turn.t -= 360;                                           // the arrow winds back one turn while the sand climbs
+  const sand = grains.filter(g => g.st === 1).sort((a, b) => b.ord - a.ord);   // last to fall goes home first
+  sand.forEach((g, i) => {
+    grid[g.y * cols + g.x] = 0; g.st = 2; g.px = g.x * CELL; g.py = g.y * CELL;
+    g.vx = (Math.random() - .5) * 70; g.vy = -(150 + Math.random() * 170);
+    g.at = clock + (i / Math.max(1, sand.length)) * .5;
+  });
+  state = 'pour'; btn.setAttribute('aria-label', 'Stay signed in');
+  setTime(`0:${T}`, -1);
+}
+btn.addEventListener('pointerdown', () => { touch(); press.t = .93; });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, () => { press.t = 1; }));
+btn.addEventListener('click', e => { if (e.isTrusted) touch(); pour(); });
+
+function frame(dt) {
+  clock += dt;
+  [press, turn, roll].forEach(s => step(s, dt));
+  if (!grains.length) return;
+  if ((clock * 4 | 0) !== ((clock - dt) * 4 | 0)) {
+    const k = [token('--text'), token('--text-2'), token('--muted')].join();
+    if (k !== themeKey) { themeKey = k; recolour(); }
+  }
+  tick += dt;
+  while (tick > 1 / 120) { tick -= 1 / 120; caTick(); }
+  if (state === 'pour') {
+    let flying = 0;
+    for (const g of grains) {
+      if (g.st !== 2) continue; flying++;
+      if (clock < g.at) continue;
+      const tx = g.hx * CELL, ty = g.hy * CELL;
+      g.vx += (K * (tx - g.px) - C * g.vx) * dt; g.vy += (K * (ty - g.py) - C * g.vy) * dt;
+      g.px += g.vx * dt; g.py += g.vy * dt;
+      if (Math.abs(tx - g.px) < .8 && Math.abs(ty - g.py) < .8 && Math.hypot(g.vx, g.vy) < 45) {
+        g.st = 0; const [x, y, s] = cellOf(g); lg.clearRect(x, y, s, s); lg.drawImage(orig, x, y, s, s, x, y, s, s);
+      }
+    }
+    if (!flying) { state = 'run'; t0 = clock; released = 0; }
+  }
+  // idle: someone taps the button before it runs out, or just after
+  if (clock > userUntil && !pending && ((state === 'run' && clock - t0 > 9.5) || (state === 'out' && clock - outAt > 2.2))) {
+    pending = true; press.t = .93;
+    Motion.after(.12, () => { press.t = 1; if (clock > userUntil) pour(); else pending = false; });
+  }
+  if (state === 'run') setTime(`0:${String(Math.max(0, Math.ceil(T - (clock - t0)))).padStart(2, '0')}`, 1);
+}
+function render() {
+  btn.style.transform = `scale(${press.x.toFixed(4)})`;
+  ico.style.transform = `rotate(${turn.x.toFixed(2)}deg)`;
+  const p = clamp(roll.x, 0, 1), o = 9 * rollDir;
+  tNew.style.transform = `translateY(${((1 - p) * o).toFixed(2)}px)`; tNew.style.opacity = p.toFixed(3); tNew.style.filter = `blur(${((1 - p) * 1.5).toFixed(2)}px)`;
+  tOld.style.transform = `translateY(${(-p * o).toFixed(2)}px)`; tOld.style.opacity = (1 - p).toFixed(3); tOld.style.filter = `blur(${(p * 1.5).toFixed(2)}px)`;
+  if (!live) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(live, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let s = 0; s < 3; s++) {
+    ctx.fillStyle = shades[s];
+    for (const g of grains) {
+      if (g.sh !== s) continue;
+      if (g.st === 1) ctx.fillRect(g.x * CELL, g.y * CELL, CELL, CELL);
+      else if (g.st === 2) ctx.fillRect(g.px, g.py, CELL, CELL);
+    }
+  }
+}
+Motion.register({ frame, render });
+})();
+
+</script>
+</body>
+</html>

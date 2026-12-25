@@ -1,0 +1,343 @@
+<!-- Springy Input, by DesignBookmark (https://designbookmark.com/motion/springy-input). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Springy Input</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --muted-2:#828282;
+  --black:#000;
+  --green:#34d17a;
+  --orange:#ff9f0a;
+  --inverse:#fff;                       /* primary pills, thumbs, drops */
+  --on-inverse:#000;                    /* content on top of --inverse */
+  --rim:transparent;          /* no strokes anywhere */ /* 1px inner edge on surfaces */
+  --focus-rim:transparent;
+  --sh:0;                               /* drop shadow strength multiplier; 0 = no shadows anywhere */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-sm:13px;
+  --fs-lg:16px;
+  --fw-medium:500;
+  --input-caret:700 32;        /* caret travel; it stretches with speed */
+  --input-morph:300 20;        /* field <-> success pill */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-3:rgba(23,24,26,.12);
+  --text:#17181a;
+  --muted:#6f6e68;
+  --muted-2:#85847e;
+  --inverse:#0e0f11;
+  --on-inverse:#f4f3f1;
+  --rim:transparent;
+  --focus-rim:transparent;
+  --sh:0;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Springy Input: every character lands with a bounce, the caret stretches as it travels */
+.f-wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:14px;width:min(340px,calc(100vw - 32px))}
+.field{
+  position:relative;width:100%;height:60px;border-radius:30px;background:var(--surface);
+  box-shadow:0 0 0 1px var(--rim) inset,0 18px 40px -20px rgba(0,0,0,calc(.9*var(--sh)));
+  transition:box-shadow .25s,background .3s;overflow:hidden;will-change:width,transform;
+}
+.field.focus{box-shadow:0 0 0 1.5px var(--focus-rim) inset,0 18px 40px -20px rgba(0,0,0,calc(.9*var(--sh)))}
+.field.err{box-shadow:0 0 0 1.5px var(--orange) inset,0 18px 40px -20px rgba(0,0,0,calc(.9*var(--sh)))}
+.field.ok{background:var(--green)}
+
+.flabel{position:absolute;left:22px;top:20px;font-size:var(--fs-lg);color:var(--muted);transform-origin:left top;pointer-events:none;white-space:nowrap;transition:opacity .2s}
+.box{position:absolute;left:22px;right:62px;top:27px;height:24px}
+.layer{position:absolute;inset:0;overflow:hidden;white-space:pre;pointer-events:none}
+.layer-in{position:absolute;left:0;top:0;height:24px;line-height:24px;white-space:pre}
+.ch{display:inline-block;font-size:var(--fs-lg);font-weight:var(--fw-medium);color:var(--text);line-height:24px;font-kerning:none;transform-origin:50% 80%}
+.ch.in{animation:drop .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
+.ch.out{position:absolute;top:0;animation:out .34s cubic-bezier(.5,0,.75,0) forwards}
+.ch.nope{animation:nope .46s ease both;animation-delay:var(--d,0ms)}
+.ch.fly{animation:fly .42s cubic-bezier(.5,0,.75,0) forwards;animation-delay:var(--d,0ms)}
+@keyframes drop{
+  0%{transform:translateY(14px) rotate(-16deg) scale(.5);opacity:0;filter:blur(3px)}
+  55%{transform:translateY(-3px) rotate(4deg) scale(1.1);opacity:1;filter:none}
+  80%{transform:translateY(1px) rotate(-1deg) scale(.98)}
+  100%{transform:none}
+}
+@keyframes out{to{transform:translateY(-18px) rotate(20deg) scale(.5);opacity:0;filter:blur(3px)}}
+@keyframes nope{0%,100%{transform:none}20%{transform:translateX(-4px) rotate(-8deg)}40%{transform:translateX(4px) rotate(6deg)}60%{transform:translateX(-2px)}80%{transform:translateX(1px)}}
+@keyframes fly{to{transform:translateY(-28px) scale(.6);opacity:0;filter:blur(4px)}}
+
+.email{
+  position:absolute;inset:0;width:100%;height:100%;border:0;outline:none;background:none;padding:0;
+  font:var(--fw-medium) var(--fs-lg) var(--font);line-height:24px;font-kerning:none;letter-spacing:0;
+  color:transparent;caret-color:transparent;
+}
+.email::selection{background:var(--fill-3);color:transparent}
+.caret{position:absolute;left:0;top:2px;width:2px;height:20px;border-radius:2px;background:var(--text);opacity:0;pointer-events:none;transform-origin:left center}
+.caret.blink{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+.go{
+  position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;
+  background:var(--inverse);color:var(--on-inverse);display:grid;place-items:center;cursor:pointer;
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .25s;
+}
+.go svg{width:20px;height:20px}
+.go.idle{transform:scale(.82);opacity:.35}
+.go:active{transform:scale(.88)}
+.field.ok .go,.field.ok .flabel,.field.ok .box{opacity:0;pointer-events:none}
+
+.done{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--black);
+  font-size:var(--fs-lg);font-weight:var(--fw-medium);white-space:nowrap;opacity:0;transform:scale(.9);pointer-events:none}
+.done svg{width:20px;height:20px}
+.done path{stroke-dasharray:24;stroke-dashoffset:24}
+.field.ok .done{opacity:1;transform:none;transition:opacity .3s .15s,transform .6s cubic-bezier(.16,1,.3,1) .15s}
+.field.ok .done path{stroke-dashoffset:0;transition:stroke-dashoffset .45s cubic-bezier(.65,0,.35,1) .3s}
+
+.help{font-size:var(--fs-sm);color:var(--muted-2);height:18px;transition:color .2s}
+.help.err{color:var(--orange)}
+
+</style>
+</head>
+<body>
+<div class="f-wrap">
+  <form class="field" id="field" novalidate>
+    <label class="flabel" id="flabel" for="email">Email address</label>
+    <div class="box">
+      <div class="layer"><div class="layer-in" id="layer"></div></div>
+      <input class="email" id="email" type="email" inputmode="email" autocomplete="off" spellcheck="false" aria-describedby="help">
+      <span class="caret" id="caret"></span>
+    </div>
+    <button class="go idle" id="go" type="submit" aria-label="Join the list">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+    <div class="done" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      You're on the list
+    </div>
+  </form>
+  <p class="help" id="help" aria-live="polite"></p>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Springy Input
+// The real <input> stays in place (typing, selection, paste, a11y) but its text is
+// transparent. A mirror layer draws one span per character: new characters land with
+// a bounce, deleted ones float away, and a custom caret springs between positions,
+// stretching with its speed. Submit: wrong email shakes the letters in a wave,
+// a right one sends them up and the field morphs into a green pill.
+(() => {
+  const { S, tune, step, clamp, spring, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const field = $('field'), input = $('email'), layer = $('layer'), caret = $('caret');
+  const label = $('flabel'), go = $('go'), help = $('help');
+  const HELP = ''; // no line under the field until there is something to say
+
+  const T = { caret: spring('--input-caret', '700 32'), morph: spring('--input-morph', '300 20') };
+  const C = S(0, ...T.caret);          // caret x
+  const LB = S(0, 420, 26);            // label float 0..1
+  const W = S(0, ...T.morph);          // field width (0 = natural)
+  const shake = S(0, 700, 10);
+  let spans = [], prev = '', scroll = 0, lastMove = 0, focused = false, busy = false;
+
+  const glyph = ch => ch === ' ' ? ' ' : ch;
+
+  function sync() {
+    const next = input.value;
+    if (next === prev) return;
+    let a = 0; while (a < prev.length && a < next.length && prev[a] === next[a]) a++;
+    let b = 0; while (b < prev.length - a && b < next.length - a && prev[prev.length - 1 - b] === next[next.length - 1 - b]) b++;
+    // removed characters float away from where they were
+    const gone = spans.splice(a, prev.length - a - b);
+    gone.forEach(s => {
+      const left = s.offsetLeft;
+      s.classList.remove('in', 'nope');
+      s.style.left = left + 'px';
+      s.classList.add('out');
+      setTimeout(() => s.remove(), 360);
+    });
+    // inserted characters land one after another (a paste becomes a wave)
+    const ins = next.slice(a, next.length - b);
+    const ref = spans[a] || null;
+    const fresh = [...ins].map((ch, i) => {
+      const s = document.createElement('span');
+      s.className = 'ch in'; s.textContent = glyph(ch);
+      s.style.setProperty('--d', Math.min(i, 30) * 18 + 'ms');
+      layer.insertBefore(s, ref);
+      return s;
+    });
+    spans.splice(a, 0, ...fresh);
+    prev = next;
+    lastMove = performance.now();
+    field.classList.remove('err'); help.classList.remove('err');
+    if (help.textContent !== HELP) help.textContent = HELP;
+    go.classList.toggle('idle', !next);
+  }
+
+  function caretTarget() {
+    const i = input.selectionEnd ?? spans.length;
+    if (!spans.length) return 0;
+    if (i < spans.length) return spans[i].offsetLeft;
+    const l = spans[spans.length - 1];
+    return l.offsetLeft + l.offsetWidth;
+  }
+
+  input.addEventListener('input', sync);
+  input.addEventListener('focus', () => { focused = true; field.classList.add('focus'); });
+  input.addEventListener('blur', () => { focused = false; field.classList.remove('focus'); });
+  ['keydown', 'keyup', 'click', 'select'].forEach(ev => input.addEventListener(ev, () => { lastMove = performance.now(); }));
+
+  field.addEventListener('submit', e => {
+    e.preventDefault();
+    if (busy) return;
+    const v = input.value.trim();
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+    if (!ok) {
+      spans.forEach((s, i) => { s.classList.remove('in', 'nope'); void s.offsetWidth; s.style.setProperty('--d', i * 14 + 'ms'); s.classList.add('nope'); });
+      field.classList.add('err'); help.classList.add('err');
+      help.textContent = v ? 'That email looks off, check it again' : 'Type your email first';
+      shake.v += 420;
+      input.focus();
+      return;
+    }
+    busy = true;
+    spans.forEach((s, i) => { s.classList.remove('in', 'nope'); void s.offsetWidth; s.style.setProperty('--d', i * 16 + 'ms'); s.classList.add('fly'); });
+    after(.25 + spans.length * .016, () => {
+      const full = field.parentElement.clientWidth;
+      W.x = full; W.v = 0;
+      tune(W, ...T.morph); W.t = 232;
+      field.classList.add('ok');
+      field.setAttribute('aria-label', "You're on the list");
+      help.textContent = '';   // no line under the success pill
+      input.blur();
+    });
+    after(2.8 + spans.length * .016, reset);
+  });
+
+  function reset() {
+    field.classList.remove('ok');
+    field.removeAttribute('aria-label');
+    tune(W, T.morph[0] * .8, T.morph[1]);
+    W.t = field.parentElement.clientWidth;
+    after(.6, () => { W.x = W.t = 0; W.v = 0; });   // v too, or it drifts off zero and the field stays a hair wide
+    input.value = ''; prev = '';
+    spans.forEach(s => s.remove()); spans = [];
+    help.textContent = HELP;
+    go.classList.add('idle');
+    busy = false;
+  }
+
+  Motion.register({
+    frame(dt) {
+      C.t = caretTarget();
+      LB.t = focused || input.value ? 1 : 0;
+      step(C, dt); step(LB, dt); step(W, dt); step(shake, dt);
+    },
+    render() {
+      // keep the caret in view when the text is wider than the box
+      const box = layer.parentElement.clientWidth;
+      const want = Math.max(0, C.t - box + 6);
+      scroll += (want - scroll) * .25;
+      if (Math.abs(want - scroll) < .3) scroll = want;
+      layer.style.transform = `translateX(${-scroll}px)`;
+      input.scrollLeft = scroll;
+
+      const speed = Math.abs(C.v);
+      const stretch = Math.min(speed / 80, 7);
+      caret.style.width = 2 + stretch + 'px';
+      // stretch trails behind the direction of travel
+      caret.style.transform = `translateX(${C.x - scroll - (C.v > 0 ? stretch : 0)}px)`;
+      const idle = performance.now() - lastMove > 550 && speed < 5;
+      caret.style.opacity = focused && !busy ? 1 : 0;
+      caret.classList.toggle('blink', focused && idle);
+
+      const f = LB.x;
+      label.style.transform = `translateY(${-13 * f}px) scale(${1 - .3 * f})`;
+      field.style.width = W.x > 1 ? W.x + 'px' : '';
+      field.style.transform = `translateX(${shake.x}px)`;
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!-- Tag Input, by DesignBookmark (https://designbookmark.com/motion/tag-input). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tag Input</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-2:rgba(255,255,255,.09);       /* chips, badges */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --muted-2:#828282;
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-xs:12px;
+  --fs-sm:13px;
+  --fs-md:14px;
+  --fs-base:15px;
+  --fw-medium:500;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-2:rgba(23,24,26,.07);
+  --text:#17181a;
+  --muted:#6f6e68;
+  --muted-2:#85847e;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Tag Input: type a word, press Enter, and the word turns into a chip that
+   pops into the row. The x shrinks a chip away and the others slide over. */
+.tagbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 48px));font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;}
+.lab{font-size:var(--fs-sm);color:var(--muted);margin:0 0 8px 4px}
+.help{font-size:var(--fs-xs);color:var(--muted-2);margin:8px 0 0 4px}
+.field{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:52px;padding:8px;border-radius:18px;background:var(--surface);cursor:text}
+.chip{display:inline-flex;align-items:center;height:32px;border-radius:10px;background:var(--fill-2);color:var(--text);font-size:var(--fs-md);font-weight:var(--fw-medium);white-space:nowrap;overflow:hidden;will-change:transform,opacity,width}
+.chip .in{display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 11px}
+.chip button{width:20px;height:20px;padding:0;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.chip button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#inp{flex:1;min-width:90px;height:32px;padding:0 6px;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:var(--fs-base)}
+#inp::placeholder{color:var(--muted-2)}
+
+</style>
+</head>
+<body>
+<div class="tagbox" id="tagbox">
+  <p class="lab">Skills</p>
+  <div class="field" id="field"><input id="inp" placeholder="Add a skill" autocomplete="off" spellcheck="false" aria-label="Add a skill"></div>
+  <p class="help">Press Enter to add</p>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Tag Input
+// A chip is born at the width of its word and pops in from a smaller scale.
+// Removing one shrinks its width and fades it so the chips after it slide
+// over on their own. Enter adds, Backspace on an empty field removes the
+// last one. On its own it types a skill, adds it, and retires the oldest.
+(() => {
+  const { S, step, clamp, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const field = $('field'), inp = $('inp');
+  let chips = [], clock = 0, userUntil = 0, timers = [];
+  const later = (s, f) => { const t = after(s, () => { timers = timers.filter(x => x !== t); f(); }); timers.push(t); };
+
+  function add(word, instant) {
+    word = word.trim(); if (!word) return;
+    const el = document.createElement('span'); el.className = 'chip';
+    const inn = document.createElement('span'); inn.className = 'in';
+    const t = document.createElement('span'); t.textContent = word;
+    const x = document.createElement('button'); x.setAttribute('aria-label', 'Remove ' + word);
+    x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
+    inn.appendChild(t); inn.appendChild(x); el.appendChild(inn);
+    field.insertBefore(el, inp);
+    const full = inn.offsetWidth;
+    const c = { el, full, w: S(instant ? full : 0, 340, 26), s: S(instant ? 1 : .5, 420, 16), o: S(instant ? 1 : 0, 300, 26), dead: false };
+    c.w.t = full; c.s.t = 1; c.o.t = 1;
+    x.addEventListener('click', e => { e.stopPropagation(); userUntil = clock + 8; remove(c); });
+    chips.push(c);
+  }
+  function remove(c) {
+    if (!c || c.dead) return;
+    c.dead = true; c.w.t = 0; c.o.t = 0; c.s.t = .6;
+    after(.45, () => { c.el.remove(); chips = chips.filter(k => k !== c); });
+  }
+  field.addEventListener('click', () => inp.focus());
+  inp.addEventListener('focus', () => { userUntil = clock + 10; timers.forEach(Motion.cancel); timers = []; });
+  inp.addEventListener('keydown', e => {
+    userUntil = clock + 10;
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(inp.value); inp.value = ''; }
+    if (e.key === 'Backspace' && !inp.value) remove([...chips].reverse().find(c => !c.dead));
+  });
+  ['Figma', 'Motion'].forEach(w => add(w, true));
+
+  const WORDS = ['Springs', 'Prototyping', 'Framer', 'Type', 'Color'];
+  let n = 0;
+  function play() {
+    if (clock < userUntil) { later(1.5, play); return; }
+    const w = WORDS[n++ % WORDS.length];
+    w.split('').forEach((ch, i) => later(.1 + i * .09, () => { inp.value += ch; }));
+    later(.1 + w.length * .09 + .35, () => { add(inp.value); inp.value = ''; });
+    later(.1 + w.length * .09 + 1.4, () => { if (chips.filter(c => !c.dead).length > 3) remove(chips.find(c => !c.dead)); });
+    later(.1 + w.length * .09 + 2.4, play);
+  }
+  later(.8, play);
+
+  Motion.register({
+    frame(dt) { clock += dt; chips.forEach(c => { step(c.w, dt); step(c.s, dt); step(c.o, dt); }); },
+    render() {
+      chips.forEach(c => {
+        c.el.style.width = Math.max(0, c.w.x).toFixed(2) + 'px';
+        c.el.style.marginRight = c.dead ? (-6 * (1 - clamp(c.w.x / c.full, 0, 1))).toFixed(2) + 'px' : '';
+        c.el.style.opacity = clamp(c.o.x, 0, 1).toFixed(3);
+        c.el.style.transform = `scale(${c.s.x.toFixed(4)})`;
+      });
+    },
+  });
+})();
+
+</script>
+</body>
+</html>
