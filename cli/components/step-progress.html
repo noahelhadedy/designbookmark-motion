@@ -1,0 +1,200 @@
+<!-- Step Progress, by DesignBookmark (https://designbookmark.com/motion/step-progress). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Step Progress</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-2:rgba(255,255,255,.09);       /* chips, badges */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --green:#34d17a;
+  --on-green:#04140a;                   /* text and checks on --green, same in both themes */
+  --inverse:#fff;                       /* primary pills, thumbs, drops */
+  --on-inverse:#000;                    /* content on top of --inverse */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-xs:12px;
+  --fs-sm:13px;
+  --fs-md:14px;
+  --fw-medium:500;
+  --fw-bold:600;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-2:rgba(23,24,26,.07);
+  --fill-3:rgba(23,24,26,.12);
+  --text:#17181a;
+  --muted:#6f6e68;
+  --inverse:#0e0f11;
+  --on-inverse:#f4f3f1;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Step Progress: a checkout in four steps. The line fills to the current
+   step on a spring, a finished step turns into a check that draws itself and
+   the current one pops up in white. */
+.steps{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 48px));font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;}
+.track{position:relative;height:32px;margin:0 14px}
+.track::before{content:"";position:absolute;left:0;right:0;top:14px;height:4px;border-radius:2px;background:var(--fill-3)}
+.bar{position:absolute;left:0;top:14px;height:4px;border-radius:2px;background:var(--green);will-change:width}
+.dots{position:absolute;inset:0}
+.dot{position:absolute;top:0;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:var(--surface);color:var(--muted);display:grid;place-items:center;font-size:var(--fs-sm);font-weight:var(--fw-bold);will-change:transform}
+.dot b{position:absolute;font-weight:inherit}
+.dot svg{position:absolute;width:16px;height:16px;fill:none;stroke:var(--on-green);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.names{position:relative;height:18px;margin:10px 14px 0}
+.names span{position:absolute;top:0;transform:translateX(-50%);font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;transition:color .3s}
+.names span.on{color:var(--text)}
+.act{display:flex;gap:10px;margin-top:28px}
+.act button{flex:1;height:44px;border:0;border-radius:14px;background:var(--fill-2);color:var(--text);font:inherit;font-size:var(--fs-md);font-weight:var(--fw-medium);cursor:pointer}
+.act .next{background:var(--inverse);color:var(--on-inverse)}
+
+</style>
+</head>
+<body>
+<div class="steps" id="steps">
+  <div class="track"><span class="bar" id="bar"></span>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="names" id="names"></div>
+  <div class="act"><button id="back">Back</button><button class="next" id="next">Next</button></div>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Step Progress
+// The green line's length is a spring toward the current step. Each step has
+// a fill spring (green when done), a check that draws itself, and a pop
+// when it becomes current. Back and Next drive it; it also walks itself.
+(() => {
+  const { S, step, clamp, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const bar = $('bar'), dotsEl = $('dots'), namesEl = $('names'), next = $('next'), back = $('back');
+  const NAMES = ['Cart', 'Address', 'Payment', 'Done'];
+  const N = NAMES.length;
+  const steps = NAMES.map((name, i) => {
+    const d = document.createElement('span'); d.className = 'dot'; d.style.left = (i / (N - 1) * 100) + '%';
+    const num = document.createElement('b'); num.textContent = i + 1; d.appendChild(num);
+    d.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
+    const path = d.querySelector('path'); path.style.strokeDasharray = 22;
+    dotsEl.appendChild(d);
+    const nm = document.createElement('span'); nm.textContent = name; nm.style.left = (i / (N - 1) * 100) + '%'; namesEl.appendChild(nm);
+    return { d, num, path, nm, f: S(0, 260, 24), c: S(0, 140, 20), p: S(1, 500, 14), on: S(0, 300, 26) };
+  });
+  const L = S(0, 160, 22);
+  let cur = -1, clock = 0, userUntil = 0;
+
+  function go(i) {
+    i = clamp(i, 0, N - 1); if (i === cur) return; cur = i;
+    L.t = i / (N - 1);
+    steps.forEach((s, k) => {
+      const done = k < i || (i === N - 1 && k === N - 1);
+      s.f.t = done ? 1 : 0;
+      s.on.t = k === i && !done ? 1 : 0;
+      s.nm.classList.toggle('on', k <= i);
+      if (done) after(.12, () => { s.c.t = 1; }); else s.c.t = 0;
+    });
+    steps[i].p.x = .7; steps[i].p.v = 6;
+    next.textContent = i === N - 1 ? 'Start over' : 'Next';
+  }
+  next.addEventListener('click', () => { userUntil = clock + 8; go(cur === N - 1 ? 0 : cur + 1); });
+  back.addEventListener('click', () => { userUntil = clock + 8; go(cur - 1); });
+  go(0);
+  (function auto() { if (clock >= userUntil) go(cur === N - 1 ? 0 : cur + 1); after(cur === N - 1 ? 2.4 : 1.4, auto); })();
+
+  Motion.register({
+    frame(dt) { clock += dt; step(L, dt); steps.forEach(s => { step(s.f, dt); step(s.c, dt); step(s.p, dt); step(s.on, dt); }); },
+    render() {
+      bar.style.width = (clamp(L.x, 0, 1) * 100).toFixed(3) + '%';
+      steps.forEach(s => {
+        const f = clamp(s.f.x, 0, 1), o = clamp(s.on.x, 0, 1);
+        s.d.style.background = f > .01 ? `color-mix(in srgb, var(--green) ${(f * 100).toFixed(1)}%, var(--surface))` : o > .01 ? `color-mix(in srgb, var(--inverse) ${(o * 100).toFixed(1)}%, var(--surface))` : '';
+        s.d.style.color = o > .5 ? 'var(--on-inverse)' : '';
+        s.num.style.opacity = (1 - f).toFixed(3);
+        s.path.style.strokeDashoffset = (22 * (1 - clamp(s.c.x, 0, 1))).toFixed(2);
+        s.d.style.transform = `scale(${s.p.x.toFixed(4)})`;
+      });
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

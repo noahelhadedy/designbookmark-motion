@@ -1,0 +1,16 @@
+{
+  "name": "designbookmark",
+  "version": "0.1.0",
+  "description": "Add free animated UI components with real spring physics to your project: npx designbookmark add odometer. One file each, no dependencies.",
+  "type": "module",
+  "bin": { "designbookmark": "bin/designbookmark.mjs" },
+  "files": ["bin", "components", "components.json"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test.mjs", "prepublishOnly": "npm test" },
+  "keywords": ["animation", "ui-components", "motion", "spring", "micro-interactions", "components", "css", "javascript", "react", "cli", "claude", "codex", "cursor", "designbookmark"],
+  "homepage": "https://designbookmark.com/motion",
+  "bugs": "https://github.com/noahelhadedy/designbookmark-motion/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/noahelhadedy/designbookmark-motion.git", "directory": "cli" },
+  "author": "DesignBookmark (https://designbookmark.com)",
+  "license": "MIT"
+}

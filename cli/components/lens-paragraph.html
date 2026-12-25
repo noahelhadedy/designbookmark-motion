@@ -1,0 +1,258 @@
+<!-- Lens Paragraph, by DesignBookmark (https://designbookmark.com/motion/lens-paragraph). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lens Paragraph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-base:15px;
+  --fw-regular:400;
+  --r-panel:18px;                       /* bars, menus, small panels */
+  --spring-soft:260 24;        /* large moves: panels, sheets, the whole component shifting */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --text:#17181a;
+  --text-2:#3c3b37;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Lens Paragraph: a paragraph read through a soft fisheye. Words under the lens swell and
+   brighten, their neighbours step aside on the line and lines part above and below, like a dock. */
+.stage{
+  position:absolute;inset:0;touch-action:none;cursor:default;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+}
+.stage:focus-visible{outline:2px solid var(--text-2);outline-offset:-6px;border-radius:var(--r-panel)}
+.para{position:absolute;inset:0;margin:0}
+.wd{
+  position:absolute;left:0;top:0;white-space:pre;transform-origin:0 50%;will-change:transform,opacity;
+  font:var(--fw-regular) var(--fs-base) var(--font);letter-spacing:-.005em;line-height:1;color:var(--text);
+}
+
+</style>
+</head>
+<body>
+<div class="stage" id="stage" tabindex="0" aria-label="A paragraph under a moving lens. Move over it to magnify the words; arrow keys step the lens word by word."><p class="para" id="para"></p></div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Lens Paragraph
+// The paragraph is laid out once (words measured, lines broken). Every frame each word gets a
+// scale from a soft gaussian lens around the pointer, measured on the RESTING layout so nothing
+// feeds back. Each line is then rebuilt from the scaled widths and slid so the spot under the
+// lens stays under it (the dock trick), and lines part by how much their biggest word grew.
+// The lens centre and its strength are springs; idle, it reads through the text by itself.
+(() => {
+  const { S, tune, step, clamp, spring, after } = Motion;
+  const stage = document.getElementById('stage');
+  const para = document.getElementById('para');
+  const TEXT = 'Good interfaces are read the way people read a page: the eye lands on a word, takes in the few around it and lets the rest go soft. Put a lens on that habit and the paragraph opens up wherever you look, then closes again behind you.';
+  const MAG = .9, SX = 58, SY = 24;                 // up to 1.9x, a wide soft lens so neighbours ease in
+
+  const T = { follow: spring('--spring-soft', '260 24') };
+  // soft, critically damped follow: the lens glides, it never snaps
+  const LX = S(0, 46, 13.6), LY = S(0, 40, 12.6), A = S(0, 36, 12);
+
+  const words = TEXT.split(' ').map(t => {
+    const el = document.createElement('span');
+    el.className = 'wd'; el.textContent = t; para.appendChild(el);
+    return { el, t, w: 0, line: 0, rx: 0, ry: 0, s: 1 };
+  });
+  let W = 0, H = 0, fs = 15, lh = 22, sp = 4, lines = [], ready = false;
+  const ctx = document.createElement('canvas').getContext('2d');
+
+  function layout() {
+    const r = stage.getBoundingClientRect(); if (!r.width) return;
+    W = r.width; H = r.height;
+    const cs = getComputedStyle(words[0].el);
+    fs = parseFloat(cs.fontSize) || 15; lh = fs * 1.55;
+    ctx.font = `400 ${fs}px ${cs.fontFamily}`;
+    sp = ctx.measureText(' ').width;
+    words.forEach(w => { w.w = ctx.measureText(w.t).width - fs * .005 * w.t.length; });
+    const maxW = Math.min(W * .64, 300);         // room for a magnified line to grow
+    lines = []; let cur = [], cw = 0;
+    words.forEach(w => {
+      const add = (cur.length ? sp : 0) + w.w;
+      if (cur.length && cw + add > maxW) { lines.push({ ws: cur, w: cw }); cur = []; cw = 0; }
+      cw += (cur.length ? sp : 0) + w.w; cur.push(w);
+    });
+    if (cur.length) lines.push({ ws: cur, w: cw });
+    const top = H / 2 - (lines.length * lh) / 2 + lh / 2, left = W / 2 - maxW / 2;
+    lines.forEach((ln, li) => {
+      ln.y = top + li * lh; ln.x0 = left;            // left aligned, like a real column
+      let x = left;
+      ln.ws.forEach(w => { w.line = li; w.rx = x; w.ry = ln.y; x += w.w + sp; });
+      ln.x1 = x - sp;
+    });
+    if (!ready) { LX.x = LX.t = left; LY.x = LY.t = top; }
+    ready = true;
+  }
+  new ResizeObserver(layout).observe(stage); layout();
+  if (document.fonts) document.fonts.ready.then(layout);
+
+  // ---- input ----
+  let clock = 0, userUntil = 0, focusI = -1, path = 0;
+  const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const aim = (x, y) => { LX.t = x; LY.t = y; A.t = 1; };
+  stage.addEventListener('pointermove', e => { userUntil = clock + 4; aim(...local(e)); });
+  stage.addEventListener('pointerdown', e => { userUntil = clock + 4; aim(...local(e)); });
+  stage.addEventListener('pointerleave', () => { userUntil = clock + 1.2; A.t = 0; });
+  stage.addEventListener('keydown', e => {
+    const k = e.key;
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(k)) return;
+    e.preventDefault(); userUntil = clock + 6;
+    if (focusI < 0) focusI = 0;
+    else if (k === 'ArrowRight') focusI = Math.min(words.length - 1, focusI + 1);
+    else if (k === 'ArrowLeft') focusI = Math.max(0, focusI - 1);
+    else {
+      // the nearest word on the line above or below
+      const w = words[focusI], li = clamp(w.line + (k === 'ArrowDown' ? 1 : -1), 0, lines.length - 1);
+      const cx = w.rx + w.w / 2; let best = lines[li].ws[0];
+      lines[li].ws.forEach(o => { if (Math.abs(o.rx + o.w / 2 - cx) < Math.abs(best.rx + best.w / 2 - cx)) best = o; });
+      focusI = words.indexOf(best);
+    }
+    const f = words[focusI]; aim(f.rx + f.w / 2, f.ry);
+  });
+  stage.addEventListener('blur', () => { focusI = -1; });
+
+  // idle: the lens reads along, left to right, line by line, with a slow drift
+  function idleAim(dt) {
+    if (!lines.length) return;
+    path += dt * .2;                                  // lines per second: an unhurried read
+    const n = lines.length, li = Math.floor(path) % n, k = path % 1;
+    const ln = lines[li], e = k < .8 ? k / .8 : 1, ease = e * e * (3 - 2 * e);
+    // across the line with an eased start and stop, then a soft drop to the next line
+    // while the lens dims, so the jump back to the left never reads as a snap
+    if (k < .8) { LX.t = ln.x0 + (ln.x1 - ln.x0) * ease; LY.t = ln.y; A.t = 1; }
+    else { const nx = lines[(li + 1) % n]; LX.t = nx.x0; LY.t = nx.y; A.t = .25; }
+  }
+
+  Motion.register({
+    frame(dt) {
+      clock += dt;
+      if (ready && clock >= userUntil) idleAim(dt);
+      step(LX, dt); step(LY, dt); step(A, dt);
+    },
+    render() {
+      if (!ready) return;
+      const lx = LX.x, ly = LY.x, a = clamp(A.x, 0, 1.2);
+      // scales from the resting layout
+      words.forEach(w => {
+        const dx = (w.rx + w.w / 2 - lx) / (SX + w.w * .35), dy = (w.ry - ly) / SY;
+        w.s = 1 + MAG * a * Math.exp(-(dx * dx + dy * dy));
+      });
+      // lines part by their biggest word, and stay centred on the lens's line
+      const grow = lines.map(ln => Math.max(...ln.ws.map(w => w.s)));
+      const ys = []; let y = 0;
+      lines.forEach((ln, i) => { const h = lh * (1 + (grow[i] - 1) * .8); ys.push(y + h / 2); y += h; });
+      const restC = (lines[0].y + lines[lines.length - 1].y) / 2, shiftY = restC - y / 2;
+      lines.forEach((ln, i) => {
+        // rebuild the line from scaled widths, then slide it so the lens spot stays put
+        const sc = ln.ws.map(w => w.s), gaps = [];
+        let x = 0; const at = [];
+        ln.ws.forEach((w, j) => { at.push(x); x += w.w * sc[j]; if (j < ln.ws.length - 1) { const g = sp * (sc[j] + sc[j + 1]) / 2; gaps.push(g); x += g; } });
+        // where does the lens x land on the rebuilt line?
+        let mapped = 0; const rx = clamp(lx, ln.x0, ln.x1);
+        for (let j = 0; j < ln.ws.length; j++) {
+          const w = ln.ws[j];
+          if (rx <= w.rx + w.w) { mapped = at[j] + Math.max(0, rx - w.rx) * sc[j]; break; }
+          mapped = at[j] + w.w * sc[j] + (rx - (w.rx + w.w)) / sp * (gaps[j] || sp);
+        }
+        // never past the card's 16px edges: a wide line is held inside, a narrow one stays put
+        const lw = x, lo = 16 - (rx - mapped) , hi = (W - 16 - lw) - (rx - mapped);
+        const ox = rx - mapped + (lw > W - 32 ? (W - lw) / 2 - (rx - mapped) : clamp(0, lo, hi));
+        // the line's slide is eased too, so a lens crossing lines never makes a line jump
+        ln.ox = ln.ox == null ? ox : ln.ox + (ox - ln.ox) * .12;
+        const yy = ys[i] + shiftY;
+        ln.ws.forEach((w, j) => {
+          const s = sc[j], lift = (s - 1) / MAG;
+          w.el.style.transform = `translate(${(ln.ox + at[j]).toFixed(2)}px,${(yy - fs / 2).toFixed(2)}px) scale(${s.toFixed(4)})`;
+          w.el.style.opacity = (.42 + .58 * Math.min(1, lift * 1.6)).toFixed(3);
+        });
+      });
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

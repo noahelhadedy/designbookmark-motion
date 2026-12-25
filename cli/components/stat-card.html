@@ -1,0 +1,210 @@
+<!-- Stat Card, by DesignBookmark (https://designbookmark.com/motion/stat-card). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stat Card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-1:rgba(255,255,255,.05);       /* tiles, fields */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --text:#fff;
+  --muted:#9a9a9a;
+  --green:#34d17a;
+  --green-text:#3ce085;
+  --green-soft:rgba(52,209,122,.14);    /* tinted chip behind green text */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-sm:13px;
+  --fw-medium:500;
+  --fw-bold:600;
+  --r-pill:999px;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-1:rgba(23,24,26,.04);
+  --fill-3:rgba(23,24,26,.12);
+  --text:#17181a;
+  --muted:#6f6e68;
+  --green-text:#15803d;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Stat Card: revenue number, change chip and a smooth area chart. Switching
+   Week / Month / Year slides the pill, rolls the number and each chart point
+   springs to its new height, one after another. */
+.stat{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(340px,calc(100vw - 48px));padding:18px;border-radius:24px;background:var(--surface);
+  font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;
+}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+.lab{font-size:var(--fs-sm);color:var(--muted);line-height:18px}
+.big{font-size:34px;line-height:40px;font-weight:var(--fw-bold);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text)}
+.delta{padding:4px 9px;border-radius:var(--r-pill);font-size:var(--fs-sm);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums;background:var(--green-soft);color:var(--green-text)}
+.cw{position:relative;margin:14px 0}
+.chart{display:block;width:100%;height:96px;overflow:visible}
+.dot{position:absolute;left:0;top:0;width:9px;height:9px;border-radius:50%;background:var(--green);will-change:transform}
+.seg{position:relative;display:flex;padding:3px;border-radius:var(--r-pill);background:var(--fill-1)}
+.seg button{position:relative;z-index:1;flex:1;padding:7px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:var(--fs-sm);font-weight:var(--fw-medium);color:var(--muted);transition:color .2s}
+.seg button.on{color:var(--text)}
+.pill{position:absolute;left:0;top:3px;bottom:3px;border-radius:var(--r-pill);background:var(--fill-3);will-change:transform,width}
+
+</style>
+</head>
+<body>
+<div class="stat" id="stat">
+  <div class="top">
+    <div><p class="lab">Revenue</p><p class="big" id="big">$48.6k</p></div>
+    <span class="delta" id="delta">+12.4%</span>
+  </div>
+  <div class="cw"><svg class="chart" id="chart" aria-hidden="true">
+    <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d17a" stop-opacity=".32"/><stop offset="1" stop-color="#34d17a" stop-opacity="0"/></linearGradient></defs>
+    <path id="fill" fill="url(#area)"/>
+    <path id="line" fill="none" stroke="#34d17a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg><span class="dot" id="dot"></span></div>
+  <div class="seg" id="seg"><span class="pill" id="pill"></span><button data-r="0">Week</button><button data-r="1">Month</button><button data-r="2">Year</button></div>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Stat Card
+// Twelve springs, one per chart point, drawn as a smooth curve with a filled
+// area. A range change retargets them left to right, the total and the change
+// chip roll to their new values and the pill slides under the new tab.
+(() => {
+  const { S, step, clamp, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const stat = $('stat'), chart = $('chart'), line = $('line'), fill = $('fill'), dot = $('dot'), big = $('big'), delta = $('delta'), pill = $('pill');
+  const btns = [...document.querySelectorAll('.seg button')];
+  const RANGES = [
+    { v: 12.8, d: 8.2, pts: [.30, .42, .36, .50, .46, .58, .52, .64, .60, .70, .66, .78] },
+    { v: 48.6, d: 12.4, pts: [.22, .28, .40, .34, .48, .44, .60, .56, .66, .74, .70, .86] },
+    { v: 482, d: 31.9, pts: [.10, .16, .14, .26, .34, .30, .46, .52, .58, .70, .80, .94] },
+  ];
+  const pts = RANGES[1].pts.map(() => S(0, 200, 17));
+  const val = S(0, 160, 22), dv = S(0, 160, 22), px = S(0, 380, 30), pw = S(0, 380, 30);
+  let r = -1, clock = 0, userUntil = 0;
+
+  function pick(i) {
+    r = i;
+    btns.forEach((b, k) => b.classList.toggle('on', k === i));
+    px.t = btns[i].offsetLeft; pw.t = btns[i].offsetWidth;
+    if (!pw.x) { px.x = px.t; pw.x = pw.t; }
+    val.t = RANGES[i].v; dv.t = RANGES[i].d;
+    pts.forEach((p, k) => after(k * .03, () => { if (r === i) p.t = RANGES[i].pts[k]; }));
+  }
+  btns.forEach((b, i) => b.addEventListener('click', () => { userUntil = clock + 8; pick(i); }));
+  pick(1);
+  (function auto() {
+    if (clock >= userUntil) pick((r + 1) % 3);
+    after(3, auto);
+  })();
+
+  const money = v => '$' + (v >= 100 ? Math.round(v) : v.toFixed(1)) + 'k';
+
+  Motion.register({
+    frame(dt) {
+      clock += dt;
+      pts.forEach(p => step(p, dt));
+      [val, dv, px, pw].forEach(s => step(s, dt));
+    },
+    render() {
+      const W = chart.clientWidth, H = 96, n = pts.length;
+      chart.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const xy = pts.map((p, i) => [4 + i / (n - 1) * (W - 8), 8 + (1 - clamp(p.x, -.05, 1.05)) * (H - 16)]);
+      let d = `M${xy[0][0].toFixed(2)} ${xy[0][1].toFixed(2)}`;
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = xy[i - 1] || xy[i], p1 = xy[i], p2 = xy[i + 1], p3 = xy[i + 2] || p2;
+        d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(2)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(2)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+      }
+      line.setAttribute('d', d);
+      fill.setAttribute('d', `${d} L${xy[n - 1][0].toFixed(2)} ${H} L${xy[0][0].toFixed(2)} ${H} Z`);
+      const [lx, ly] = xy[n - 1];
+      dot.style.transform = `translate(${(lx - 4.5).toFixed(2)}px,${(ly - 4.5).toFixed(2)}px)`;
+      big.textContent = money(Math.max(0, val.x));
+      delta.textContent = '+' + Math.max(0, dv.x).toFixed(1) + '%';
+      pill.style.transform = `translateX(${px.x.toFixed(2)}px)`;
+      pill.style.width = pw.x.toFixed(2) + 'px';
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

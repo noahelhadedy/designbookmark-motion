@@ -1,0 +1,477 @@
+{
+  "free": [
+    {
+      "name": "plug-connect",
+      "title": "Plug to connect button",
+      "element": "Buttons",
+      "what": "Drag the plug into its socket or tap the button to connect. Tap again to disconnect.",
+      "file": "plug-connect.html"
+    },
+    {
+      "name": "padlock-save",
+      "title": "Save button with a padlock animation",
+      "element": "Buttons",
+      "what": "A save button with a padlock in it. On save the shackle drops and clicks shut and the label rolls to Saved. When a save fails the shackle hits the latch, springs back and the whole lock rattles.",
+      "file": "padlock-save.html"
+    },
+    {
+      "name": "follow-avatar",
+      "title": "Follow button with an avatar stack",
+      "element": "Buttons",
+      "what": "A profile card where pressing Follow slides your avatar into the button, then up into the follower stack while the count rolls up by one.",
+      "file": "follow-avatar.html"
+    },
+    {
+      "name": "command-button",
+      "title": "React button animation for a search field",
+      "element": "Buttons",
+      "what": "A React search button expands into a text field. Click it or press K in the demo. Press Escape to close it.",
+      "file": "CommandButton.tsx"
+    },
+    {
+      "name": "goo-menu",
+      "title": "Gooey floating action menu",
+      "element": "Buttons",
+      "what": "A plus button that pours out its actions as liquid bubbles.",
+      "file": "goo-menu.html"
+    },
+    {
+      "name": "hold-button",
+      "title": "Hold to confirm button",
+      "element": "Buttons",
+      "what": "A Publish button you have to hold. Let go early and it shakes no.",
+      "file": "hold-button.html"
+    },
+    {
+      "name": "magnetic-button",
+      "title": "Magnetic button hover effect",
+      "element": "Buttons",
+      "what": "A button that is pulled toward your cursor when you come close.",
+      "file": "magnetic-button.html"
+    },
+    {
+      "name": "loading-success",
+      "title": "Loading to success button",
+      "element": "Buttons",
+      "what": "A submit button that closes into a spinner, then opens into a green success state.",
+      "file": "loading-success.html"
+    },
+    {
+      "name": "copy-button",
+      "title": "Copy to clipboard button",
+      "element": "Buttons",
+      "what": "A copy button that turns into a check and says Copied.",
+      "file": "copy-button.html"
+    },
+    {
+      "name": "like-burst",
+      "title": "Animated like button (heart burst)",
+      "element": "Buttons",
+      "what": "A like button where the heart squashes, fills and bursts a ring of dots while the count rolls up.",
+      "file": "like-burst.html"
+    },
+    {
+      "name": "vortex-clear",
+      "title": "Search field with animated clear and undo",
+      "element": "Inputs",
+      "what": "Type a search, then clear it. The letters curl into the button at the end of the field. Tap undo to bring them back.",
+      "file": "vortex-clear.html"
+    },
+    {
+      "name": "jelly-slider",
+      "title": "Jelly slider (stretchy range input)",
+      "element": "Inputs",
+      "what": "A slider whose thumb stretches like jelly as you drag it, with the value rising out of it as a drop.",
+      "file": "jelly-slider.html"
+    },
+    {
+      "name": "springy-input",
+      "title": "Animated text input with bouncy letters",
+      "element": "Inputs",
+      "what": "An email field where every letter you type lands with a little bounce.",
+      "file": "springy-input.html"
+    },
+    {
+      "name": "otp-code",
+      "title": "OTP code input with animation",
+      "element": "Inputs",
+      "what": "A six digit code field where each digit drops in with a bounce.",
+      "file": "otp-code.html"
+    },
+    {
+      "name": "toggle-switch",
+      "title": "Animated toggle switch",
+      "element": "Inputs",
+      "what": "Toggle switches whose knob stretches long toward where it is going.",
+      "file": "toggle-switch.html"
+    },
+    {
+      "name": "star-rating",
+      "title": "Animated star rating",
+      "element": "Inputs",
+      "what": "A star rating that lights up to your cursor and pops each star you pick.",
+      "file": "star-rating.html"
+    },
+    {
+      "name": "tag-input",
+      "title": "Animated tag input",
+      "element": "Inputs",
+      "what": "A tag field where tags pop in and the others slide over when one is removed.",
+      "file": "tag-input.html"
+    },
+    {
+      "name": "number-stepper",
+      "title": "Animated number stepper",
+      "element": "Inputs",
+      "what": "A number stepper where the digits roll up or down as you change the value.",
+      "file": "number-stepper.html"
+    },
+    {
+      "name": "range-slider",
+      "title": "Animated price range slider",
+      "element": "Inputs",
+      "what": "A price range slider with two thumbs whose value bubbles merge when they meet.",
+      "file": "range-slider.html"
+    },
+    {
+      "name": "password-strength",
+      "title": "Animated password strength meter",
+      "element": "Inputs",
+      "what": "A password field with a strength meter that fills bar by bar as the password gets stronger.",
+      "file": "password-strength.html"
+    },
+    {
+      "name": "checkbox-list",
+      "title": "Animated to do list checkbox",
+      "element": "Inputs",
+      "what": "A to do list where checking an item fills the box, draws a tick and strikes the words out.",
+      "file": "checkbox-list.html"
+    },
+    {
+      "name": "rubber-dock",
+      "title": "Animated tab bar with stretchy indicator",
+      "element": "Navigation",
+      "what": "A tab bar whose highlight stretches like rubber as it moves to the next tab.",
+      "file": "rubber-dock.html"
+    },
+    {
+      "name": "tab-pill",
+      "title": "Animated tabs with sliding pill",
+      "element": "Navigation",
+      "what": "Tabs with a highlight pill that stretches toward the tab you pick.",
+      "file": "tab-pill.html"
+    },
+    {
+      "name": "bottom-bar",
+      "title": "Animated bottom navigation bar",
+      "element": "Navigation",
+      "what": "A phone tab bar where the picked tab opens to show its name.",
+      "file": "bottom-bar.html"
+    },
+    {
+      "name": "dynamic-menu",
+      "title": "Animated hamburger menu",
+      "element": "Navigation",
+      "what": "A menu button that grows into a full menu panel, with the two lines turning into a close icon.",
+      "file": "dynamic-menu.html"
+    },
+    {
+      "name": "segmented-control",
+      "title": "Animated segmented control",
+      "element": "Navigation",
+      "what": "A segmented control whose highlight squashes as it slides, with the caption swapping under it.",
+      "file": "segmented-control.html"
+    },
+    {
+      "name": "sidebar-collapse",
+      "title": "Collapsible sidebar animation",
+      "element": "Navigation",
+      "what": "A sidebar that collapses to icons and opens again with its labels fading in one by one.",
+      "file": "sidebar-collapse.html"
+    },
+    {
+      "name": "pagination-dots",
+      "title": "Animated pagination dots",
+      "element": "Navigation",
+      "what": "Page dots where the active pill stretches toward the next page.",
+      "file": "pagination-dots.html"
+    },
+    {
+      "name": "step-progress",
+      "title": "Animated checkout step progress bar",
+      "element": "Navigation",
+      "what": "A step progress bar where a green line runs to the current step and each step checks itself off.",
+      "file": "step-progress.html"
+    },
+    {
+      "name": "fluted-gallery",
+      "title": "Fluted glass image carousel",
+      "element": "Cards",
+      "what": "Swipe a photo and a band of fluted glass bends the landscape as the next picture comes into view. Drag back to reverse the effect or tap a dot to jump to another photo.",
+      "file": "fluted-gallery.html"
+    },
+    {
+      "name": "swipe-deck",
+      "title": "Tinder style swipe cards",
+      "element": "Cards",
+      "what": "A deck of photo cards you swipe away one by one, like a dating app.",
+      "file": "swipe-deck.html"
+    },
+    {
+      "name": "parallax-ticket",
+      "title": "3D tilt event ticket card",
+      "element": "Cards",
+      "what": "An event ticket that tilts toward your cursor, with its layers separating in depth. Tap to flip it.",
+      "file": "parallax-ticket.html"
+    },
+    {
+      "name": "pull-refresh",
+      "title": "Pull to refresh animation",
+      "element": "Cards",
+      "what": "A list you pull down to refresh, with a drop that stretches out of the handle and snaps off.",
+      "file": "pull-refresh.html"
+    },
+    {
+      "name": "expand-card",
+      "title": "Expandable card animation",
+      "element": "Cards",
+      "what": "A list of products where tapping one grows it into a full card with a big photo.",
+      "file": "expand-card.html"
+    },
+    {
+      "name": "fan-cards",
+      "title": "Fanned card stack hover effect",
+      "element": "Cards",
+      "what": "A stack of cards that fans out so you can browse them, each lifting on hover.",
+      "file": "fan-cards.html"
+    },
+    {
+      "name": "stat-card",
+      "title": "Animated stats card with area chart",
+      "element": "Cards",
+      "what": "A stats card with a chart that redraws smoothly when you switch the date range.",
+      "file": "stat-card.html"
+    },
+    {
+      "name": "profile-card",
+      "title": "Profile card with follow button",
+      "element": "Cards",
+      "what": "A profile card where Follow shrinks to make room for a Message button.",
+      "file": "profile-card.html"
+    },
+    {
+      "name": "prompt-box",
+      "title": "AI prompt input box",
+      "element": "AI",
+      "what": "An AI prompt field that types, sends and thinks by itself, until you click in and take over.",
+      "file": "prompt-box.html"
+    },
+    {
+      "name": "streaming-reply",
+      "title": "Streaming AI chat response",
+      "element": "AI",
+      "what": "A chat reply that opens as a small Thinking pill, then streams in one word at a time.",
+      "file": "streaming-reply.html"
+    },
+    {
+      "name": "ghost-suggestion",
+      "title": "AI autocomplete inline suggestion",
+      "element": "AI",
+      "what": "An AI autocomplete that offers the rest of your sentence in grey. Press Tab to take it.",
+      "file": "ghost-suggestion.html"
+    },
+    {
+      "name": "sand-timeout",
+      "title": "Session timeout warning with falling sand text",
+      "element": "Text",
+      "what": "A session timeout card where the question Still there? crumbles into sand as the time runs out. Tap the round button and every grain flies back into its letter, and the clock starts again.",
+      "file": "sand-timeout.html"
+    },
+    {
+      "name": "lens-paragraph",
+      "title": "Text magnifier for a paragraph",
+      "element": "Text",
+      "what": "A paragraph read through a soft magnifying lens. Words under the pointer swell and brighten while their neighbours step aside, like a dock.",
+      "file": "lens-paragraph.html"
+    },
+    {
+      "name": "odometer",
+      "title": "Animated rolling number counter",
+      "element": "Text",
+      "what": "A big number whose digits roll like a car odometer. When a digit carries, the roll ripples left column by column.",
+      "file": "odometer.html"
+    },
+    {
+      "name": "word-roll",
+      "title": "Rotating word headline animation",
+      "element": "Text",
+      "what": "A headline whose last word rolls over to the next one, letter by letter.",
+      "file": "word-roll.html"
+    },
+    {
+      "name": "weight-wave",
+      "title": "Variable font hover effect",
+      "element": "Text",
+      "what": "A line of text that turns bold under your cursor, so a swell of weight follows your hand.",
+      "file": "weight-wave.html"
+    },
+    {
+      "name": "goo-morph",
+      "title": "Gooey text morph animation",
+      "element": "Text",
+      "what": "A headline where each word melts into the next one.",
+      "file": "goo-morph.html"
+    },
+    {
+      "name": "scramble-text",
+      "title": "Text scramble decode effect",
+      "element": "Text",
+      "what": "Text that decodes itself: letters flicker through random characters and settle on the right ones.",
+      "file": "scramble-text.html"
+    },
+    {
+      "name": "read-along",
+      "title": "Read along text highlight",
+      "element": "Text",
+      "what": "A sentence that is read out word by word, with a pill sliding behind the word being read.",
+      "file": "read-along.html"
+    },
+    {
+      "name": "roll-links",
+      "title": "Rolling letter hover menu",
+      "element": "Text",
+      "what": "A menu of big words whose letters turn over one by one when you hover them.",
+      "file": "roll-links.html"
+    }
+  ],
+  "pro": [
+    {
+      "name": "tape-seek",
+      "title": "Reel-to-reel audio player"
+    },
+    {
+      "name": "tear-split",
+      "title": "Tear a receipt in two"
+    },
+    {
+      "name": "rain-glass",
+      "title": "Rain on glass weather widget animation"
+    },
+    {
+      "name": "crumple-draft",
+      "title": "Crumple paper discard animation"
+    },
+    {
+      "name": "liquid-glass",
+      "title": "Liquid glass tab bar animation"
+    },
+    {
+      "name": "genie-save",
+      "title": "Genie effect save button animation"
+    },
+    {
+      "name": "copy-stream",
+      "title": "Animated copy button for text"
+    },
+    {
+      "name": "shred-to-delete",
+      "title": "Hold to delete animation with a paper shredder"
+    },
+    {
+      "name": "keycap-press",
+      "title": "Animated key press button"
+    },
+    {
+      "name": "gravity-type",
+      "title": "Interactive falling letters"
+    },
+    {
+      "name": "liquid-type",
+      "title": "Liquid text transition"
+    },
+    {
+      "name": "text-helix",
+      "title": "Rotating text helix"
+    },
+    {
+      "name": "qr-scan",
+      "title": "Animated QR code scanner"
+    },
+    {
+      "name": "squash-zip",
+      "title": "Zip file animation for a download"
+    },
+    {
+      "name": "date-range",
+      "title": "Animated date range picker"
+    },
+    {
+      "name": "dust-delete",
+      "title": "Disintegrate delete animation"
+    },
+    {
+      "name": "thinking-sphere",
+      "title": "AI thinking animation (particle sphere)"
+    },
+    {
+      "name": "cookie-bite",
+      "title": "Animated cookie consent banner"
+    },
+    {
+      "name": "storage-meter",
+      "title": "Animated storage usage bar"
+    },
+    {
+      "name": "mention-picker",
+      "title": "@mention autocomplete input"
+    },
+    {
+      "name": "invite-people",
+      "title": "Invite people input with stacked avatars"
+    },
+    {
+      "name": "focus-mode",
+      "title": "Animated notification stack"
+    },
+    {
+      "name": "plan-switch",
+      "title": "Animated pricing plan switcher"
+    },
+    {
+      "name": "letter-limit",
+      "title": "Animated character limit text box"
+    },
+    {
+      "name": "pull-cord",
+      "title": "Pull cord light switch (dark mode toggle)"
+    },
+    {
+      "name": "morph-tooltip",
+      "title": "Animated toolbar tooltip"
+    },
+    {
+      "name": "spring-dropdown",
+      "title": "Animated status dropdown"
+    },
+    {
+      "name": "file-drop",
+      "title": "Animated drag and drop file upload"
+    },
+    {
+      "name": "morph-island",
+      "title": "Dynamic Island style animation"
+    },
+    {
+      "name": "glass-lens",
+      "title": "Magnifying glass hover effect"
+    },
+    {
+      "name": "goo-thinking",
+      "title": "AI typing indicator (gooey dots)"
+    },
+    {
+      "name": "command-palette",
+      "title": "Command palette (Cmd K) animation"
+    }
+  ]
+}

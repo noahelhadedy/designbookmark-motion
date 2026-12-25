@@ -1,0 +1,328 @@
+<!-- Goo Menu, by DesignBookmark (https://designbookmark.com/motion/goo-menu). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goo Menu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --text:#fff;
+  --object:#2c2c2c;                     /* a free-standing grey object with no card under it: island, goo bubbles */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-xs:12px;
+  --fs-lg:16px;
+  --fw-medium:500;
+  --r-pill:999px;
+  --goo-out:230 15;            /* bubbles flying out */
+  --goo-in:520 34;             /* bubbles returning */
+  --goo-release:300 12;        /* snap back after a drag */
+  --goo-toast:260 17;          /* + morphing into the toast pill */
+  --goo-radius:112;            /* px, distance of bubbles from + */
+  --goo-stagger:45;            /* ms between bubbles */
+  --goo-toast-ms:2600;         /* how long the toast stays */
+  --goo-blur:10;               /* goo strength: higher = bubbles fuse from further away */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --text:#17181a;
+  --object:#e6e5e2;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Goo Menu: a + that pours out liquid bubbles and morphs into a toast */
+.goo{position:absolute;left:50%;top:50%;width:0;height:0}
+.goo-layer,.goo-ui{position:absolute;left:-210px;top:-250px;width:420px;height:320px}
+.goo-layer{filter:url(#goo)}
+.goo-ui{pointer-events:none}
+.blob{position:absolute;left:0;top:0;border-radius:var(--r-pill);background:var(--object);will-change:transform} /* grey, not white; pale grey in light */
+.gbtn{
+  position:absolute;left:0;top:0;border:0;background:none;color:var(--text);
+  display:grid;place-items:center;border-radius:var(--r-pill);cursor:pointer;pointer-events:auto;outline:none;touch-action:none;
+}
+.gbtn svg{width:22px;height:22px;display:block}
+.bub{width:48px;height:48px}
+.bub svg{width:20px;height:20px}
+.main{height:64px;overflow:hidden}
+.plus{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;display:grid;place-items:center;transition:opacity .2s}
+.main.toasting .plus{opacity:0}
+.toast{
+  display:flex;align-items:center;gap:8px;white-space:nowrap;
+  font-size:var(--fs-lg);font-weight:var(--fw-medium);letter-spacing:-.01em;line-height:1;
+  opacity:0;filter:blur(4px);transform:translateY(6px);
+  transition:opacity .15s,filter .15s,transform .2s;
+}
+.toast svg{width:20px;height:20px;flex:none}
+.main.toasting .toast{opacity:1;filter:none;transform:none;transition:opacity .35s .08s,filter .35s .08s,transform .5s cubic-bezier(.16,1,.3,1) .08s}
+.tip{
+  position:absolute;left:50%;bottom:calc(100% + 10px);transform:translate(-50%,4px) scale(.9);
+  background:var(--surface);color:var(--text);font-size:var(--fs-xs);font-weight:var(--fw-medium);
+  padding:5px 9px;border-radius:var(--r-pill);white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .15s,transform .25s cubic-bezier(.34,1.56,.64,1);
+}
+.gbtn.hover .tip{opacity:1;transform:translate(-50%,0) scale(1)}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="goo" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur id="gooBlur" in="SourceGraphic" stdDeviation="10" result="b"/>
+    <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="g"/>
+    <feComposite in="SourceGraphic" in2="g" operator="atop"/>
+  </filter>
+</svg>
+<div class="goo" id="goo">
+  <div class="goo-layer" id="gooLayer"></div>
+  <div class="goo-ui" id="gooUI"></div>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Goo Menu
+// A + button that pours out liquid bubbles. Bubbles are springs; the SVG goo filter
+// fuses them while they are close, so they peel off like drops. Clicking a bubble
+// pulls everything back in and the + morphs into a toast pill.
+(() => {
+  const { S, tune, step, clamp, spring, num, svg, after, cancel } = Motion;
+  const $ = id => document.getElementById(id);
+  const layer = $('gooLayer'), ui = $('gooUI'), root = $('goo');
+
+  const T = {
+    out: spring('--goo-out', '230 15'), in: spring('--goo-in', '520 34'),
+    release: spring('--goo-release', '300 12'), toast: spring('--goo-toast', '260 17'),
+    radius: num('--goo-radius', 112), stagger: num('--goo-stagger', 45) / 1000,
+    toastSec: num('--goo-toast-ms', 2600) / 1000, blur: num('--goo-blur', 10),
+  };
+  $('gooBlur').setAttribute('stdDeviation', T.blur);
+
+  const OX = 210, OY = 250, BS = 48, MS = 64;
+  const ACT = [
+    ['Camera', '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/>', 'Camera ready'],
+    ['Photo', '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m20 15-4.5-4.5L6 19"/>', 'Photo added'],
+    ['Voice', '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>', 'Recording'],
+    ['Location', '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/>', 'Location shared'],
+  ];
+  const home = [-160, -117, -63, -20].map(d => {
+    const a = d * Math.PI / 180;
+    return { x: Math.cos(a) * T.radius, y: Math.sin(a) * T.radius };
+  });
+
+  const mainBlob = document.createElement('div'); mainBlob.className = 'blob';
+  mainBlob.style.height = MS + 'px';
+  const mainBtn = document.createElement('button');
+  mainBtn.className = 'gbtn main'; mainBtn.setAttribute('aria-label', 'Open actions'); mainBtn.setAttribute('aria-expanded', 'false');
+  mainBtn.innerHTML = `<span class="plus">${svg('<path d="M12 5v14M5 12h14"/>', 2.2)}</span><span class="toast"></span>`;
+  const plus = mainBtn.querySelector('.plus'), toastEl = mainBtn.querySelector('.toast');
+  const main = { sc: S(1, 520, 16), w: S(MS, 300, 20), rot: S(0, 320, 20) };
+
+  const bubs = ACT.map(([name, p]) => {
+    const blob = document.createElement('div'); blob.className = 'blob';
+    blob.style.width = blob.style.height = BS + 'px';
+    layer.appendChild(blob);
+    const btn = document.createElement('button');
+    btn.className = 'gbtn bub'; btn.setAttribute('aria-label', name); btn.tabIndex = -1;
+    btn.innerHTML = svg(p) + `<span class="tip">${name}</span>`;
+    ui.appendChild(btn);
+    return { blob, btn, x: S(0), y: S(0), s: S(.5, 420, 22), pending: null, drag: null };
+  });
+  layer.appendChild(mainBlob); ui.appendChild(mainBtn);
+
+  let open = false, toastTimer = null, clock = 0;
+  const sendTo = (b, delay, pos, k, c) => { b.pending = { t: delay, pos, k, c }; };
+
+  function setOpen(v) {
+    if (v === open) return;
+    open = v;
+    mainBtn.setAttribute('aria-expanded', v);
+    main.rot.t = v ? 135 : 0;
+    main.sc.v -= v ? 3 : 1.6;
+    bubs.forEach((b, i) => {
+      b.btn.tabIndex = v ? 0 : -1;
+      if (v) { sendTo(b, i * T.stagger, home[i], ...T.out); b.s.t = 1; tune(b.s, 300, 14); }
+      else { sendTo(b, (bubs.length - 1 - i) * T.stagger * .66, { x: 0, y: 0 }, ...T.in); b.s.t = .5; tune(b.s, 420, 30); b.btn.classList.remove('hover'); }
+    });
+  }
+
+  function toast(i) {
+    const [, p, label] = ACT[i];
+    toastEl.innerHTML = svg(p) + `<span>${label}</span>`;
+    toastEl.style.position = 'absolute'; const tw = toastEl.scrollWidth; toastEl.style.position = '';
+    mainBtn.classList.add('toasting');
+    tune(main.w, ...T.toast); main.w.t = tw + 44;
+    main.sc.v -= 2;
+    if (toastTimer) cancel(toastTimer);
+    toastTimer = after(T.toastSec, endToast);
+  }
+  function endToast() {
+    toastTimer = null;
+    mainBtn.classList.remove('toasting');
+    tune(main.w, 320, 22); main.w.t = MS;
+    main.sc.v -= 1.5;
+  }
+
+  mainBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (toastTimer) { cancel(toastTimer); endToast(); }
+    setOpen(!open);
+  });
+
+  // bubbles: hover, drag with rubber band, click to run
+  const band = (r, d = 70) => d * (1 - 1 / (r * .55 / d + 1));
+  bubs.forEach((b, i) => {
+    const btn = b.btn;
+    btn.addEventListener('pointerenter', () => { if (!open) return; btn.classList.add('hover'); b.s.t = 1.14; tune(b.s, 500, 18); });
+    btn.addEventListener('pointerleave', () => { btn.classList.remove('hover'); if (open && !b.drag) b.s.t = 1; });
+    btn.addEventListener('pointerdown', e => {
+      if (!open) return;
+      b.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, live: false };
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      b.s.t = .92;
+    });
+    btn.addEventListener('pointermove', e => {
+      const d = b.drag; if (!d || d.id !== e.pointerId) return;
+      const dx = e.clientX - d.x0, dy = e.clientY - d.y0, r = Math.hypot(dx, dy);
+      if (!d.live && r > 4) { d.live = true; b.s.t = 1.08; btn.classList.remove('hover'); }
+      if (!d.live) return;
+      const k = band(r) / (r || 1);
+      b.pending = null; tune(b.x, 900, 50); tune(b.y, 900, 50);
+      b.x.t = home[i].x + dx * k; b.y.t = home[i].y + dy * k;
+    });
+    const up = e => {
+      const d = b.drag; if (!d || d.id !== e.pointerId) return;
+      b.drag = null;
+      if (d.live) {
+        // let go: it snaps home with a wobble
+        tune(b.x, ...T.release); tune(b.y, ...T.release);
+        b.x.t = home[i].x; b.y.t = home[i].y; b.s.t = 1;
+      } else if (e.type === 'pointerup') {
+        b.s.t = 1; b.s.v += 4;
+        after(.08, () => setOpen(false));
+        after(.32, () => toast(i));
+      }
+    };
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(false); after(.3, () => toast(i)); }
+    });
+    btn.addEventListener('click', e => e.stopPropagation());
+  });
+
+  document.addEventListener('click', e => { if (open && !root.contains(e.target)) setOpen(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+
+  Motion.register({
+    frame(dt) {
+      clock += dt;
+      bubs.forEach(b => {
+        if (b.pending && (b.pending.t -= dt) <= 0) {
+          const p = b.pending; b.pending = null;
+          tune(b.x, p.k, p.c); tune(b.y, p.k, p.c);
+          b.x.t = p.pos.x; b.y.t = p.pos.y;
+        }
+        step(b.x, dt); step(b.y, dt); step(b.s, dt);
+      });
+      step(main.sc, dt); step(main.w, dt); step(main.rot, dt);
+    },
+    render() {
+      const breathe = !open && !toastTimer ? Math.sin(clock * 2.2) * .015 : 0;
+      const w = main.w.x, s = main.sc.x + breathe;
+      const mt = `translate(${OX - w / 2}px,${OY - MS / 2}px) scale(${s})`;
+      mainBlob.style.width = w + 'px'; mainBlob.style.transform = mt;
+      mainBtn.style.width = w + 'px'; mainBtn.style.transform = mt;
+      plus.style.transform = `rotate(${main.rot.x}deg)`;
+
+      bubs.forEach(b => {
+        const x = OX + b.x.x - BS / 2, y = OY + b.y.x - BS / 2, sc = b.s.x;
+        // squash and stretch along the direction of travel
+        const sp = Math.hypot(b.x.v, b.y.v);
+        const st = 1 + Math.min(sp / 2600, .32);
+        const a = Math.atan2(b.y.v, b.x.v);
+        b.blob.style.transform = `translate(${x}px,${y}px) rotate(${a}rad) scale(${sc * st},${sc / st})`;
+        b.btn.style.transform = `translate(${x}px,${y}px) scale(${sc})`;
+        b.btn.style.opacity = clamp((Math.hypot(b.x.x, b.y.x) - 18) / 40, 0, 1);
+        b.btn.style.pointerEvents = open ? 'auto' : 'none';
+      });
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

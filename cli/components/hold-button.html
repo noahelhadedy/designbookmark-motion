@@ -1,0 +1,246 @@
+<!-- Hold Button, by DesignBookmark (https://designbookmark.com/motion/hold-button). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hold Button</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --text:#fff;
+  --muted-2:#828282;
+  --black:#000;
+  --green:#34d17a;
+  --inverse:#fff;                       /* primary pills, thumbs, drops */
+  --on-inverse:#000;                    /* content on top of --inverse */
+  --rim:transparent;          /* no strokes anywhere */ /* 1px inner edge on surfaces */
+  --sh:0;                               /* drop shadow strength multiplier; 0 = no shadows anywhere */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-sm:13px;
+  --fs-md:14px;
+  --fw-medium:500;
+  --hold-ms:1200;              /* how long to hold */
+  --hold-release:260 14;       /* fill springing back when let go early */
+  --hold-morph:320 20;         /* pill <-> circle */
+  --hold-done-ms:1700;         /* how long the done state stays */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --text:#17181a;
+  --muted-2:#85847e;
+  --inverse:#0e0f11;
+  --on-inverse:#f4f3f1;
+  --rim:transparent;
+  --sh:0;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Hold Button: press and hold to confirm; the pill morphs into a check */
+.hold-wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:18px}
+.hold{
+  position:relative;width:220px;height:56px;border:0;border-radius:28px;padding:0;
+  background:var(--surface);color:var(--text);cursor:pointer;overflow:hidden;
+  font:var(--fw-medium) var(--fs-md) var(--font);letter-spacing:-.01em;
+  box-shadow:0 0 0 1px var(--rim) inset,0 18px 40px -20px rgba(0,0,0,calc(.9*var(--sh)));
+  touch-action:none;-webkit-tap-highlight-color:transparent;outline:none;will-change:width,transform;
+}
+.fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--inverse);border-radius:inherit}
+.label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:opacity .2s,filter .2s}
+.label svg{width:18px;height:18px;flex:none}
+.label.top{color:var(--on-inverse)}
+.hold.done .label{opacity:0;filter:blur(4px)}
+.hold.done{background:var(--green)}
+.hold.done .fill{opacity:0}
+.check{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;color:var(--black);opacity:0}
+.check path{stroke-dasharray:24;stroke-dashoffset:24}
+.hold.done .check{opacity:1;transition:opacity .1s .12s}
+.hold.done .check path{stroke-dashoffset:0;transition:stroke-dashoffset .45s cubic-bezier(.65,0,.35,1) .16s}
+.sub{font-size:var(--fs-sm);color:var(--muted-2);height:18px;transition:opacity .25s,transform .4s cubic-bezier(.16,1,.3,1)}
+.sub.swap{opacity:0;transform:translateY(4px)}
+
+</style>
+</head>
+<body>
+<div class="hold-wrap">
+  <button class="hold" id="hold" aria-label="Hold to publish">
+    <span class="label base">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+      Hold to publish
+    </span>
+    <span class="fill" id="fill"></span>
+    <span class="label top" id="topLabel" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+      Hold to publish
+    </span>
+    <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+  </button>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Hold Button
+// Holding fills the pill from the left (the label inverts exactly under the fill).
+// Let go early: the fill springs back past zero and the pill shakes "no".
+// Hold to the end: the pill morphs into a green circle and the check draws itself.
+(() => {
+  const { S, tune, step, spring, num, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const btn = $('hold'), fill = $('fill'), top = $('topLabel'), sub = $('sub');
+
+  const T = {
+    holdSec: num('--hold-ms', 1200) / 1000, release: spring('--hold-release', '260 14'),
+    morph: spring('--hold-morph', '320 20'), doneSec: num('--hold-done-ms', 1700) / 1000,
+  };
+  const FULL = 220, DOT = 56;
+
+  const p = S(0, ...T.release);        // fill progress 0..1 (driven directly while holding)
+  const W = S(FULL, ...T.morph);       // pill width
+  const sc = S(1, 520, 20);            // press squash
+  const shake = S(0, 700, 9);          // "no" wobble on early release
+  let mode = 'idle', holding = false;
+
+  function setSub(text) {
+    if (!sub) return; // the caption was removed
+    sub.classList.add('swap');
+    after(.18, () => { sub.textContent = text; sub.classList.remove('swap'); });
+  }
+
+  function start() {
+    if (mode !== 'idle') return;
+    holding = true; mode = 'holding';
+    sc.t = .96;
+  }
+  function stop() {
+    if (mode !== 'holding') return;
+    holding = false; mode = 'idle';
+    sc.t = 1;
+    if (p.x < 1) {
+      tune(p, ...T.release); p.t = 0;   // spring back, overshooting a hair below zero
+      shake.v += 260 * Math.min(1, p.x * 2 + .3);
+    }
+  }
+  function complete() {
+    holding = false; mode = 'done';
+    btn.classList.add('done');
+    btn.setAttribute('aria-label', 'Published');
+    tune(W, ...T.morph); W.t = DOT;
+    sc.t = 1; sc.v += 2.5;
+    setSub('Published to the store');
+    after(T.doneSec, reset);
+  }
+  function reset() {
+    btn.classList.remove('done');
+    btn.setAttribute('aria-label', 'Hold to publish');
+    tune(W, T.morph[0] * .8, T.morph[1]); W.t = FULL;
+    p.x = 0; p.v = 0; p.t = 0;
+    mode = 'idle';
+    setSub('Motion Kit v2 · 24 components');
+  }
+
+  btn.addEventListener('pointerdown', e => { start(); try { btn.setPointerCapture(e.pointerId); } catch {} });
+  btn.addEventListener('pointerup', stop);
+  btn.addEventListener('pointercancel', stop);
+  btn.addEventListener('lostpointercapture', stop);
+  btn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } });
+  btn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') stop(); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+
+  Motion.register({
+    frame(dt) {
+      if (holding) {
+        // linear while held: it is a progress bar, the spring takes over on release
+        p.x = Math.min(1, p.x + dt / T.holdSec); p.v = 0; p.t = p.x;
+        if (p.x >= 1) complete();
+      } else step(p, dt);
+      step(W, dt); step(sc, dt); step(shake, dt);
+    },
+    render() {
+      const w = W.x;
+      const fw = Math.max(0, p.x) * w;
+      btn.style.width = w + 'px';
+      btn.style.transform = `translateX(${shake.x}px) scale(${sc.x})`;
+      fill.style.width = fw + 'px';
+      // the black label only shows where the white fill is
+      top.style.clipPath = `inset(0 ${Math.max(0, w - fw)}px 0 0)`;
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!-- Roll Links, by DesignBookmark (https://designbookmark.com/motion/roll-links). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roll Links</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --text:#fff;
+  --muted-2:#828282;
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fw-medium:500;
+  --fw-bold:600;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --text:#17181a;
+  --muted-2:#85847e;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Roll Links: each letter is a little drum with the letter on it twice.
+   On hover the drums turn one after another, so the word rolls over from left
+   to right, and the other links step back. */
+.links{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;
+  font-size:min(44px,calc(100vw * .09));font-weight:var(--fw-bold);letter-spacing:-.04em;line-height:1.1;
+}
+.lk{
+  appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;letter-spacing:inherit;
+  color:var(--text);cursor:pointer;outline:none;display:flex;align-items:center;gap:.22em;
+  transition:color .22s ease;
+}
+.links.hot .lk{color:var(--muted-2)}
+.links.hot .lk.on{color:var(--text)}
+.lk:focus-visible{color:var(--text)}
+.ch{display:inline-block;height:1.1em;overflow:hidden;white-space:pre}
+.ch .in{display:flex;flex-direction:column;will-change:transform}
+.ch .in i{font-style:normal;height:1.1em}
+.lk .n{font-size:.32em;font-weight:var(--fw-medium);letter-spacing:0;color:var(--muted-2);align-self:flex-start;margin-top:.5em;font-variant-numeric:tabular-nums}
+
+</style>
+</head>
+<body>
+<nav class="links" id="links" aria-label="Menu"></nav>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Roll Links
+// A menu of big words. Hovering one turns its letters over one after another,
+// left to right, each on its own spring, and dims the rest. Leaving turns them
+// back the same way. With nobody pointing, it hovers the links itself in turn.
+(() => {
+  const { S, step, after } = Motion;
+  const nav = document.getElementById('links');
+  const ITEMS = ['Work', 'Studio', 'Journal', 'Contact'];
+  const STAGGER = .03;
+  let pointer = false, auto = 0, autoT = .8;
+
+  const links = ITEMS.map((word, i) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'lk';
+    el.setAttribute('aria-label', word);
+    const word$ = document.createElement('span');
+    word$.style.display = 'flex';
+    word$.setAttribute('aria-hidden', 'true');
+    const letters = [...word].map(ch => {
+      const c = document.createElement('span');
+      c.className = 'ch';
+      c.innerHTML = `<span class="in"><i></i><i></i></span>`;
+      c.querySelectorAll('i').forEach(x => { x.textContent = ch; });
+      word$.appendChild(c);
+      return { in: c.firstChild, s: S(0, 380, 24) };
+    });
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = String(i + 1).padStart(2, '0');
+    n.setAttribute('aria-hidden', 'true');
+    el.append(word$, n);
+    nav.appendChild(el);
+    const link = { el, letters, on: false };
+    el.addEventListener('pointerenter', () => { pointer = true; hover(link); });
+    el.addEventListener('pointerleave', () => { unhover(link); });
+    el.addEventListener('focus', () => hover(link));
+    el.addEventListener('blur', () => unhover(link));
+    return link;
+  });
+  nav.addEventListener('pointerleave', () => { pointer = false; autoT = .9; });
+
+  function hover(link) {
+    links.forEach(l => { if (l !== link && l.on) unhover(l); });
+    link.on = true;
+    link.el.classList.add('on');
+    nav.classList.add('hot');
+    link.letters.forEach((l, k) => after(k * STAGGER, () => { if (link.on) l.s.t = 1; }));
+  }
+  function unhover(link) {
+    link.on = false;
+    link.el.classList.remove('on');
+    if (!links.some(l => l.on)) nav.classList.remove('hot');
+    link.letters.forEach((l, k) => after(k * STAGGER, () => { if (!link.on) l.s.t = 0; }));
+  }
+
+  Motion.register({
+    frame(dt) {
+      if (!pointer && (autoT -= dt) <= 0) {
+        const cur = links.find(l => l.on);
+        if (cur) { unhover(cur); autoT = .35; auto = (auto + 1) % links.length; }
+        else { hover(links[auto]); autoT = 1.1; }
+      }
+      links.forEach(link => link.letters.forEach(l => step(l.s, dt)));
+    },
+    render() {
+      links.forEach(link => link.letters.forEach(l => {
+        l.in.style.transform = `translateY(${(-l.s.x * 50).toFixed(2)}%)`;
+      }));
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

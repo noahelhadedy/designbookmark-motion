@@ -1,5 +1,35 @@
 [
   {
+    "src": "vortex-clear",
+    "name": "Vortex clear",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "4ccb3946349d"
+  },
+  {
+    "src": "plug-connect",
+    "name": "Plug to connect",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "eb240c665c1a"
+  },
+  {
+    "src": "fluted-gallery",
+    "name": "Fluted gallery",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "676a4f548a3f"
+  },
+  {
     "src": "sand-timeout",
     "name": "Sand timeout",
     "react": false,

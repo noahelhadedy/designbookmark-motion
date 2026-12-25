@@ -1,0 +1,237 @@
+<!-- Padlock Save, by DesignBookmark (https://designbookmark.com/motion/padlock-save). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Padlock Save</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --red:#ff5a5f;
+  --object:#2c2c2c;                     /* a free-standing grey object with no card under it: island, goo bubbles */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-base:15px;
+  --fw-bold:600;
+  --r-pill:999px;
+  --spring-settle:280 22;      /* letting go, landing on a value: one small overshoot */
+  --spring-soft:260 24;        /* large moves: panels, sheets, the whole component shifting */
+  --spring-pop:520 16;         /* icon or number pop on select */
+  --spring-fade:420 32;        /* opacity and small slides */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --text:#17181a;
+  --text-2:#3c3b37;
+  --object:#e6e5e2;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Padlock Save: Save with an open padlock. On save the shackle drops and
+   clicks shut and the label rolls to Saved. A failed save: the shackle drops,
+   misses the latch and springs back, and the lock rattles.
+   Read DESIGN.md first. Tokens only: no colours, small font sizes, strokes or shadows by hand. */
+.save{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 26px 0 22px;border:0;border-radius:var(--r-pill);cursor:pointer;
+  background:var(--object);color:var(--text);font:var(--fw-bold) var(--fs-base) var(--font);letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
+.save:focus-visible{outline:2px solid var(--text-2);outline-offset:3px}
+.lock{width:26px;height:26px;flex:none;overflow:visible;will-change:transform}
+.shackle{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;will-change:transform}
+.body{fill:currentColor;transform-origin:12px 15.5px;will-change:transform}
+.roll{position:relative;display:block;height:20px;overflow:hidden;will-change:width}
+.roll span{position:absolute;left:0;top:0;line-height:20px;white-space:nowrap;will-change:transform,opacity}
+.roll span.is-bad{color:var(--red)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+</style>
+</head>
+<body>
+<button class="save" id="save" aria-label="Save">
+  <svg class="lock" id="lock" viewBox="0 0 24 24" aria-hidden="true">
+    <path class="shackle" id="shackle" d="M8.5 15V8a3.5 3.5 0 0 1 7 0v2.5"/>
+    <path class="body" id="body" fill-rule="evenodd" d="M7.5 10.5h9a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18v-5a2.5 2.5 0 0 1 2.5-2.5zM12 14.1a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8z"/>
+  </svg>
+  <span class="roll" id="label"></span>
+</button>
+<span class="sr" id="sr" aria-live="polite"></span>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Padlock Save
+// The shackle's lift is one spring (OPEN = -4px). Saving: the label rolls to
+// Saving and the shackle trembles; then it drops on a stiff, slightly bouncy
+// spring. If the save works it lands, the body pops and the pill dips (the
+// click), and the label rolls to Saved; a moment later the shackle rises open
+// again. If it fails it hits the latch, springs back up, and the whole lock
+// rattles on a swing spring kicked from side to side while the pill shakes
+// and the label rolls to a red Couldn't save. Every third save fails.
+(() => {
+  const { S, tune, step, clamp, spring, after } = Motion;
+  const $ = id => document.getElementById(id);
+  const btn = $('save'), lock = $('lock'), shackle = $('shackle'), body = $('body'), labelEl = $('label'), sr = $('sr');
+  const T = { soft: spring('--spring-soft', '260 24'), pop: spring('--spring-pop', '520 16'), fade: spring('--spring-fade', '420 32'), settle: spring('--spring-settle', '280 22') };
+  const OPEN = -4;
+
+  function roll(el, h) {
+    let items = [], cur = null;
+    return {
+      set(w, cls = '') {
+        if (w === cur) return;
+        items.forEach(o => { if (!o.dead) { tune(o.y, 680, 42); tune(o.o, 680, 52); } o.y.t = -h; o.o.t = 0; o.dead = true; });
+        const sp = document.createElement('span'); sp.textContent = w; if (cls) sp.className = cls; el.appendChild(sp);
+        const o = { el: sp, y: S(cur == null ? 0 : h), o: S(cur == null ? 1 : 0) };
+        tune(o.y, ...T.fade); tune(o.o, ...T.fade); o.y.t = 0; o.o.t = 1; items.push(o); cur = w;
+        LW.t = sp.offsetWidth; if (!LW.x) LW.x = LW.t;
+      },
+      step(dt) { items.forEach(o => { step(o.y, dt); step(o.o, dt); }); items = items.filter(o => { if (o.dead && o.o.x < .02) { o.el.remove(); return false; } return true; }); },
+      render() { items.forEach(o => { o.el.style.transform = `translateY(${o.y.x.toFixed(2)}px)`; const v = clamp(o.o.x, 0, 1); o.el.style.opacity = v.toFixed(3); o.el.style.filter = v > .98 ? '' : `blur(${((1 - v) * 2).toFixed(2)}px)`; }); },
+    };
+  }
+  const LW = S(0); tune(LW, ...T.soft);
+  const label = roll(labelEl, 20);
+
+  const SY = S(OPEN); tune(SY, ...T.soft);         // shackle lift
+  const BP = S(1); tune(BP, ...T.pop);             // body pop on the click
+  const SW = S(0); tune(SW, 420, 5);               // rattle swing, deg
+  const SX = S(0); tune(SX, 700, 12);              // pill shake, px
+  const LS = S(1); tune(LS, ...T.pop);             // the lock grows a little for the moment
+  let phase = 'idle', clock = 0, userUntil = 0, n = 0, trem = 0, queued = false;
+  const idle = () => { phase = 'idle'; if (queued) { queued = false; after(.15, save); } };
+
+  function save() {
+    if (phase !== 'idle') { queued = true; return; }        // a click mid-animation waits its turn
+    const fail = ++n % 3 === 0;
+    phase = 'saving'; trem = 0; label.set('Saving'); btn.setAttribute('aria-label', 'Saving'); LS.t = 1.14;
+    after(.5, () => {
+      phase = 'drop'; tune(SY, 1300, 30); SY.t = fail ? -.6 : 0;
+      after(.07, fail ? jam : click);
+    });
+  }
+  function click() {
+    phase = 'done'; BP.x = 1.16; BP.v = 0; LS.t = 1;
+    btn.animate([{ scale: '1' }, { scale: '.97' }, { scale: '1' }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
+    label.set('Saved'); btn.setAttribute('aria-label', 'Saved'); sr.textContent = 'Saved';
+    after(1.7, reopen);
+  }
+  function jam() {
+    phase = 'done'; tune(SY, 520, 14); SY.t = OPEN;              // misses the latch and springs back up
+    SW.v = 260; SX.v = 160; LS.t = 1;                            // rattle
+    after(.16, () => { SW.v -= 220; });
+    label.set("Couldn't save", 'is-bad'); btn.setAttribute('aria-label', "Couldn't save. Save again"); sr.textContent = "Couldn't save";
+    after(1.9, () => { label.set('Save'); btn.setAttribute('aria-label', 'Save'); idle(); });
+  }
+  function reopen() {
+    tune(SY, ...T.soft); SY.t = OPEN;
+    label.set('Save'); btn.setAttribute('aria-label', 'Save');
+    after(.35, idle);
+  }
+  btn.addEventListener('click', () => { userUntil = clock + 6; save(); });
+
+  label.set('Save');
+  (function auto() { if (clock >= userUntil) save(); after(3.2, auto); })();
+
+  function press(any) {
+    const root = any.getRootNode(), ease = 'cubic-bezier(.23,1,.32,1)';
+    root.addEventListener('pointerdown', e => {
+      const b = e.target.closest && e.target.closest('button'); if (!b || b.disabled) return;
+      b._pa && b._pa.cancel(); b._pa = b.animate([{ scale: '1' }, { scale: '.97' }], { duration: 120, easing: ease, fill: 'forwards' });
+      const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); b._pa && b._pa.cancel(); b._pa = b.animate([{ scale: '.97' }, { scale: '1' }], { duration: 220, easing: ease }); };
+      addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+  }
+  press(btn);
+
+  Motion.register({
+    frame(dt) {
+      clock += dt; trem += dt;
+      [SY, BP, SW, SX, LS, LW].forEach(s => step(s, dt)); label.step(dt);
+    },
+    render() {
+      const tremble = phase === 'saving' ? Math.sin(trem * 70) * .35 * Math.min(1, trem * 4) : 0;
+      shackle.style.transform = `translateY(${(SY.x + tremble).toFixed(2)}px)`;
+      body.style.transform = `scale(${BP.x.toFixed(4)})`;
+      lock.style.transformOrigin = '50% 30%';
+      lock.style.transform = `rotate(${SW.x.toFixed(2)}deg) scale(${LS.x.toFixed(4)})`;
+      btn.style.transform = `translate(calc(-50% + ${SX.x.toFixed(2)}px),-50%)`;
+      labelEl.style.width = LW.x.toFixed(2) + 'px';
+      label.render();
+    },
+  });
+})();
+
+</script>
+</body>
+</html>

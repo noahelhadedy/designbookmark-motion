@@ -1,0 +1,248 @@
+<!-- Prompt Box, by DesignBookmark (https://designbookmark.com/motion/prompt-box). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prompt Box</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --muted:#9a9a9a;
+  --muted-2:#828282;
+  --green:#34d17a;
+  --inverse:#fff;                       /* primary pills, thumbs, drops */
+  --on-inverse:#000;                    /* content on top of --inverse */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-sm:13px;
+  --fw-regular:400;
+  --fw-medium:500;
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-3:rgba(23,24,26,.12);
+  --text:#17181a;
+  --text-2:#3c3b37;
+  --muted:#6f6e68;
+  --muted-2:#85847e;
+  --inverse:#0e0f11;
+  --on-inverse:#f4f3f1;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Prompt Box: an AI input. The field grows with the text on a spring, Send
+   turns into Stop while it answers, and a status line opens above the text. */
+.pb{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(380px,calc(100vw - 48px));padding:10px 10px 10px 18px;
+  background:var(--surface);border-radius:24px;
+  font-family:var(--font-inter,Inter),Inter,"Helvetica Neue",Arial,sans-serif;
+}
+.status{display:flex;align-items:center;gap:8px;height:0;overflow:hidden;font-size:var(--fs-sm);font-weight:var(--fw-medium);color:var(--muted)}
+.status .mark{width:8px;height:8px;border-radius:50%;background:var(--text);flex:none;transition:background .25s ease}
+.status.think .mark{animation:pulse 1s ease-in-out infinite}
+.status.think .label{
+  background:linear-gradient(90deg,var(--muted-2) 20%,var(--text) 50%,var(--muted-2) 80%) 0 0/200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 1.4s linear infinite;
+}
+.status.done .mark{background:var(--green)}
+.status.done .label{color:var(--text-2)}
+@keyframes pulse{50%{transform:scale(.55);opacity:.5}}
+@keyframes shine{to{background-position:-200% 0}}
+
+.row{display:flex;align-items:flex-end;gap:10px}
+#field{
+  flex:1;min-width:0;height:22px;margin:0 0 5px;padding:0;border:0;outline:none;resize:none;overflow:hidden;
+  background:none;color:var(--text);font:var(--fw-regular) 15px/22px var(--font-inter,Inter),Inter,sans-serif;
+  user-select:text;-webkit-user-select:text;caret-color:var(--text);
+}
+#field::placeholder{color:var(--muted-2)}
+.send{
+  appearance:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;flex:none;position:relative;
+  width:32px;height:32px;border-radius:50%;background:var(--fill-3);color:var(--muted);
+  transition:background .2s ease,color .2s ease;
+}
+.send.ready{background:var(--inverse);color:var(--on-inverse)}
+.send:focus-visible{background:var(--text-2)}
+.send i{position:absolute;inset:0;display:grid;place-items:center;will-change:transform}
+.send .arrow svg{width:16px;height:16px}
+.send .stop::after{content:"";width:10px;height:10px;border-radius:2.5px;background:currentColor}
+
+</style>
+</head>
+<body>
+<div class="pb" id="pb">
+  <div class="status" id="status" aria-live="polite"><span class="mark" id="mark"></span><span class="label" id="statusText">Thinking</span></div>
+  <div class="row">
+    <textarea id="field" rows="1" placeholder="Ask anything" aria-label="Prompt"></textarea>
+    <button class="send" id="send" type="button" aria-label="Send">
+      <i class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></i>
+      <i class="stop"></i>
+    </button>
+  </div>
+</div>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Prompt Box
+// Types a prompt by itself, sends it, thinks, and says the draft is ready, on a
+// loop. Click into the field to take over: type, Enter sends, Shift+Enter is a
+// new line, and the button stops an answer halfway.
+(() => {
+  const { S, step, clamp, after, cancel } = Motion;
+  const $ = id => document.getElementById(id);
+  const field = $('field'), send = $('send'), status = $('status'), label = $('statusText');
+  const arrow = send.querySelector('.arrow'), stop = send.querySelector('.stop');
+  const PROMPTS = [
+    'Write a launch post for our new motion kit, short and friendly',
+    'Turn these meeting notes into three clear next steps',
+    'Suggest five names for a calm habit tracker',
+  ];
+  const H = S(22, 420, 34);     // field height
+  const SH = S(0, 380, 30);     // status line, 0 closed, 1 open
+  const M = S(0, 520, 30);      // button, 0 arrow, 1 stop
+  let busy = false, user = false, p = 0, timers = [];
+  const later = (s, f) => { const t = after(s, () => { timers = timers.filter(x => x !== t); f(); }); timers.push(t); };
+  const clear = () => { timers.forEach(cancel); timers = []; };
+
+  function fit() {
+    field.style.height = 'auto';
+    H.t = Math.min(field.scrollHeight, 88);
+    field.style.height = H.x + 'px';
+    send.classList.toggle('ready', busy || !!field.value.trim());
+  }
+
+  function say(kind, text) { status.className = 'status ' + kind; label.textContent = text; }
+
+  function submit() {
+    if (busy || !field.value.trim()) return;
+    busy = true; M.t = 1; SH.t = 1;
+    say('think', 'Thinking');
+    send.setAttribute('aria-label', 'Stop');
+    later(.3, () => { field.value = ''; fit(); });
+    later(2.3, () => finish('Draft ready'));
+  }
+
+  function finish(text) {
+    busy = false; M.t = 0;
+    say('done', text);
+    send.setAttribute('aria-label', 'Send');
+    fit();
+    later(1.6, () => { SH.t = 0; if (!user) later(.7, auto); });
+  }
+
+  function auto() {
+    const text = PROMPTS[p++ % PROMPTS.length];
+    [...text].forEach((_, i) => later(i * .035, () => { field.value = text.slice(0, i + 1); fit(); }));
+    later(text.length * .035 + .7, submit);
+  }
+
+  send.addEventListener('click', () => {
+    if (busy) { clear(); finish('Stopped'); }
+    else submit();
+  });
+  field.addEventListener('focus', () => {
+    if (user) return;
+    user = true;
+    if (!busy) { clear(); field.value = ''; SH.t = 0; fit(); }
+  });
+  field.addEventListener('input', fit);
+  field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } });
+
+  fit();
+  later(.6, auto);
+
+  Motion.register({
+    frame(dt) { [H, SH, M].forEach(s => step(s, dt)); },
+    render() {
+      field.style.height = H.x.toFixed(2) + 'px';
+      const o = clamp(SH.x, 0, 1);
+      status.style.height = (Math.max(0, SH.x) * 30).toFixed(2) + 'px';
+      status.style.opacity = o.toFixed(3);
+      const m = clamp(M.x, 0, 1.2);
+      arrow.style.transform = `scale(${Math.max(0, 1 - m)}) rotate(${m * 90}deg)`;
+      stop.style.transform = `scale(${Math.max(0, m)})`;
+    },
+  });
+})();
+
+</script>
+</body>
+</html>
