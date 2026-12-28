@@ -41,7 +41,7 @@ Needs Node 18 or newer. Nothing runs on install, and the command never goes onli
 
 ## Pro
 
-32 more components are on [DesignBookmark Pro](https://designbookmark.com/motion/pro?utm_source=npm&utm_medium=readme&utm_campaign=motion&utm_content=pro), $59 a year. All of them move on the site for free. Pro opens their code, and connects your AI agent to every component.
+34 more components are on [DesignBookmark Pro](https://designbookmark.com/motion/pro?utm_source=npm&utm_medium=readme&utm_campaign=motion&utm_content=pro), $59 a year. All of them move on the site for free. Pro opens their code, and connects your AI agent to every component.
 
 ## Licence
 

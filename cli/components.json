@@ -346,6 +346,14 @@
   ],
   "pro": [
     {
+      "name": "peel-compare",
+      "title": "Peel to compare two photos"
+    },
+    {
+      "name": "pixel-relay",
+      "title": "Pixel transfer into a folder"
+    },
+    {
       "name": "tape-seek",
       "title": "Reel-to-reel audio player"
     },

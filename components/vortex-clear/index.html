@@ -263,14 +263,14 @@ body{
 .search{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(310px,calc(100vw - 32px));height:62px;border-radius:var(--r-pill);display:flex;align-items:center;gap:11px;padding:0 9px 0 20px;background:var(--surface)}
 .search svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .lens{color:var(--muted)}
-#term{width:0;flex:1;min-width:0;font:var(--fw-medium) var(--fs-lg)/24px var(--font);background:none;border:0;color:var(--text);border-radius:var(--r-xs);user-select:text;-webkit-user-select:text;appearance:none}
+#term{width:0;flex:1;min-width:0;font:var(--fw-medium) var(--fs-lg)/24px var(--font);background:none;border:0;color:var(--text);border-radius:var(--r-xs);user-select:text;-webkit-user-select:text;appearance:none;outline:none}
 #term::placeholder{color:var(--muted)}
 #term.moving{color:transparent;caret-color:transparent}
 #clear{position:relative;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--text);border-radius:var(--r-pill);-webkit-tap-highlight-color:transparent}
 #eye{position:absolute;inset:7px;border-radius:var(--r-pill);background:linear-gradient(var(--fill-3),var(--fill-3)),var(--surface)}
 #clear svg{position:absolute;width:18px;height:18px;stroke-width:2.3}
 #clear #undo{opacity:0}
-.search :focus-visible{outline:2px solid var(--text);outline-offset:3px}
+#clear:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 #wind{position:absolute;inset:-72px -16px;width:calc(100% + 32px);height:206px;pointer-events:none}
 :root[data-theme="light"] #eye{background:var(--fill-2)}
 

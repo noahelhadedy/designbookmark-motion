@@ -1,6 +1,6 @@
 {
   "name": "designbookmark",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Add free animated UI components with real spring physics to your project: npx designbookmark add odometer. One file each, no dependencies.",
   "type": "module",
   "bin": { "designbookmark": "bin/designbookmark.mjs" },
