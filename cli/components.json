@@ -71,6 +71,27 @@
       "file": "like-burst.html"
     },
     {
+      "name": "do-not-disturb",
+      "title": "Do not disturb toggle switch animation",
+      "element": "Inputs",
+      "what": "A do not disturb switch that turns into a door hanger. Turn it on and the switch drops, hangs from its own knob and swings. Brush it, or grab it and let go.",
+      "file": "do-not-disturb.html"
+    },
+    {
+      "name": "airplane-mode",
+      "title": "Airplane mode toggle switch animation",
+      "element": "Inputs",
+      "what": "An airplane mode switch that stands up into a cabin window. Drag the shade to look out over the clouds, and pull it all the way down to turn it off.",
+      "file": "airplane-mode.html"
+    },
+    {
+      "name": "allow-tracking",
+      "title": "Tracking permission toggle switch animation",
+      "element": "Inputs",
+      "what": "A tracking switch that shows what it means. While it is on, footprints walk behind your cursor. Turn it off and they walk away.",
+      "file": "allow-tracking.html"
+    },
+    {
       "name": "vortex-clear",
       "title": "Search field with animated clear and undo",
       "element": "Inputs",
@@ -345,6 +366,22 @@
     }
   ],
   "pro": [
+    {
+      "name": "tide-volume",
+      "title": "Liquid volume slider"
+    },
+    {
+      "name": "film-loop",
+      "title": "Curved filmstrip photo carousel"
+    },
+    {
+      "name": "veil-balance",
+      "title": "Hide and reveal a balance"
+    },
+    {
+      "name": "climate-dial",
+      "title": "Rotary thermostat dial"
+    },
     {
       "name": "peel-compare",
       "title": "Peel to compare two photos"

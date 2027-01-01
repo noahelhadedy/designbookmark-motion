@@ -1,0 +1,301 @@
+<!-- Airplane mode, by DesignBookmark (https://designbookmark.com/motion/airplane-mode). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airplane mode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --fill-2:rgba(255,255,255,.09);       /* chips, badges */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --muted-2:#828282;
+  --white:#fff;
+  --object:#2c2c2c;                     /* a free-standing grey object with no card under it: island, goo bubbles */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --r-card:28px;
+  --spring-settle:280 22;      /* letting go, landing on a value: one small overshoot */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --fill-2:rgba(23,24,26,.07);
+  --text:#17181a;
+  --text-2:#3c3b37;
+  --muted-2:#85847e;
+  --object:#e6e5e2;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Airplane mode: the switch stands up and becomes the window seat, its knob becomes the shade.
+   Read DESIGN.md first. */
+#control{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(260px,calc(100vw - 32px));aspect-ratio:260/300;
+  display:block;appearance:none;padding:0;border:0;background:none;border-radius:var(--r-card);touch-action:none;-webkit-tap-highlight-color:transparent}
+#control:focus-visible{outline:2px solid var(--text-2);outline-offset:4px}
+#art{display:block;width:100%;height:100%}
+
+</style>
+</head>
+<body>
+<button id="control" type="button" role="switch" aria-checked="false" aria-label="Airplane mode">
+  <canvas id="art" aria-hidden="true"></canvas>
+</button>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Airplane mode
+// Turn the switch on and it stands up into a cabin window. The knob stretches into the shade, half open. Drag the
+// shade to look out, move over the glass to bank the plane, and pull the shade all the way down to land: it folds
+// back into a switch that is off. The sky is one small fragment shader, drawn only while there is something to see.
+(() => {
+  const { S, tune, step, clamp, spring, token } = Motion;
+  const control = document.getElementById('control'), cv = document.getElementById('art'), c = cv.getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const W = 260, H = 300, TICK = 1 / 240, { PI, sin, abs, min, max } = Math;
+  const mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+  const make = (x, preset) => { const s = S(x); tune(s, ...preset); return s; };
+  const slide = make(0, spring('--spring-settle', '280 22'));     // knob, 0 off to 1 on
+  const turn = make(0, [103, 17.5]);                              // lying down, 0, to standing up, 1
+  const size = make(0, [130, 21]);                                // switch size to window size
+  const morph = make(0, [195, 28]);                               // knob to shade
+  const open = make(.56, [247, 30]);                              // how much of the window is uncovered
+  const bank = make(0, [23, 9.6]);                                // the plane leaning
+  let on = false, up = false, lit = false, air = 0;               // air: seconds since take off
+  const length = () => mix(174, 224, size.x), width = () => mix(92, 158, size.x);
+
+  // ---------- one tick of the fixed clock ----------
+  function tick() {
+    if (on) air += TICK;
+    if (on && !up && slide.x > .9) { up = true; open.t = .7; }
+    if (up && open.x < .025 && open.t < .05) {                    // the shade is down: back to a switch, already off
+      up = lit = false; grab = null; path = null; set(false); slide.x = slide.t = slide.v = 0; open.v = 0;
+    }
+    if (path) { path.t += TICK; const u = clamp(path.t / path.d, 0, 1); open.t = mix(path.from, path.to, u * u * u * (10 - 15 * u + 6 * u * u)); if (u === 1) path = null; }
+    slide.t = on ? 1 : 0; turn.t = size.t = morph.t = up ? 1 : 0;
+    bank.t = up ? (look === null ? 0 : clamp(look / 130, -1, 1) * .2) + (reduced ? 0 : sin(air * .9) * .02) : 0;
+    for (const s of [slide, turn, size, morph, open, bank]) step(s, TICK);
+  }
+
+  // ---------- pointer and keys ----------
+  let grab = null, look = null, path = null, busyUntil = 0, clock = 0;
+  const at = e => { const r = control.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W - W / 2, y: (e.clientY - r.top) / r.height * H - H / 2 }; };
+  const inside = p => abs(p.x) < mix(length(), width(), turn.x) / 2 && abs(p.y) < mix(width(), length(), turn.x) / 2;
+  function set(v) { if (v && !on) { air = 0; lit = true; open.x = open.t = .56; open.v = 0; } on = v; control.setAttribute('aria-checked', String(on)); }
+  const pull = (to, d) => { path = { from: open.t, to, d, t: 0 }; };
+  const toggle = () => { if (!on) set(true); else if (up) pull(0, .55); };
+  control.addEventListener('pointerdown', e => {
+    const p = at(e); busyUntil = clock + 6;
+    if (e.button || !inside(p)) return;
+    control.setPointerCapture(e.pointerId); path = null;
+    grab = { y: p.y, from: open.t, moved: 0, shade: up && morph.x > .6 };
+  });
+  control.addEventListener('pointermove', e => {
+    const p = at(e); busyUntil = clock + 6; look = p.x;
+    control.style.cursor = !inside(p) ? 'default' : up ? (grab ? 'grabbing' : 'grab') : 'pointer';
+    if (!grab) return;
+    grab.moved = max(grab.moved, abs(p.y - grab.y));
+    if (grab.shade && grab.moved > 3) open.t = clamp(grab.from - (p.y - grab.y) / length(), 0, .885);
+  });
+  const drop = e => {
+    if (!grab) return; const g = grab; grab = null;
+    if (g.moved < 4) { if (e.type === 'pointerup') toggle(); }
+    else if (g.shade) open.t = open.t < .3 ? 0 : clamp(open.t, .3, .885);   // nearly closed counts as closed
+  };
+  control.addEventListener('pointerup', drop); control.addEventListener('pointercancel', drop);
+  control.addEventListener('pointerleave', () => { look = null; });
+  control.addEventListener('click', e => { if (e.detail === 0) { busyUntil = clock + 6; toggle(); } });   // keyboard and screen readers
+  control.addEventListener('keydown', e => {
+    if (!up || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault(); busyUntil = clock + 6; const v = clamp(open.t + (e.key === 'ArrowUp' ? .2 : -.2), 0, .885); pull(v < .2 ? 0 : v, .3);
+  });
+
+  // ---------- by itself: take off, raise the shade, look out, pull it down ----------
+  const LOOP = 8, STORY = [[.8, () => set(true)], [2.4, () => pull(.885, .75)], [5.6, () => pull(0, .85)]];
+  let t = 0;
+  function idle() {
+    if (reduced) return;
+    if (clock < busyUntil || grab || control.matches(':focus-visible')) { t = -1; return; }
+    if (t < 0) { look = null; t = on ? 5 : 0; }                   // carry on from wherever it was left
+    const was = t; t += TICK;
+    for (const [when, go] of STORY) if (was < when && t >= when) go();
+    if (t >= LOOP - TICK / 2) t = 0;
+  }
+
+  // ---------- the sky ----------
+  const FS = `precision highp float;uniform float t,roll;uniform vec2 res;
+  float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  float f(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+  float dens(vec2 p){return smoothstep(.36,.68,f(p));}
+  void main(){
+    vec2 q=(gl_FragCoord.xy/res-.5)*2.;float c=cos(roll),s=sin(roll);q=mat2(c,s,-s,c)*q+vec2(0.,roll*.15);
+    float y=q.y+.16;
+    vec3 col=mix(vec3(.60,.82,1.),vec3(.09,.36,.86),pow(clamp(y/1.05,0.,1.),.62));
+    col=mix(col,vec3(1.),smoothstep(.52,.86,f(vec2(q.x*1.1+t*.05,y*5.+2.)))*smoothstep(.12,.5,y)*.35);
+    if(y<.02){
+      float d=1./max(.02-y,.012);vec2 g=vec2(q.x*d*.55+t*.42,d*.62);
+      float a=dens(g),b=dens(g+vec2(-.16,.13)),lit=clamp(.62+(a-b)*.95,0.,1.);
+      vec3 deck=mix(vec3(.16,.44,.86),mix(vec3(.60,.72,.90),vec3(1.),lit),smoothstep(.02,.55,a));
+      col=mix(deck,vec3(.90,.95,1.),smoothstep(5.,40.,d));
+    }
+    col=mix(col,vec3(.93,.97,1.),exp(-abs(y-.01)*16.)*.75);
+    gl_FragColor=vec4(col,1.);
+  }`;
+  const SKY = 256;                                                // the square of sky behind the window, in its own units
+  const sky = document.createElement('canvas'); let gl = null, U = null, skyOk = false;
+  sky.width = sky.height = 512;
+  function startSky() {
+    skyOk = false;
+    try {
+      gl = gl || sky.getContext('webgl', { preserveDrawingBuffer: true, antialias: false });
+      if (!gl || gl.isContextLost()) return;
+      const shader = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+      const p = gl.createProgram();
+      gl.attachShader(p, shader(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}')); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(p); gl.useProgram(p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      U = {}; for (const n of ['t', 'roll', 'res']) U[n] = gl.getUniformLocation(p, n);
+      gl.viewport(0, 0, sky.width, sky.height); skyOk = true;
+    } catch { skyOk = false; }
+  }
+  sky.addEventListener('webglcontextlost', e => { e.preventDefault(); skyOk = false; });
+  sky.addEventListener('webglcontextrestored', startSky);
+  startSky();
+  function drawSky() {
+    if (skyOk) {
+      gl.uniform1f(U.t, 3 + air); gl.uniform1f(U.roll, bank.x); gl.uniform2f(U.res, sky.width, sky.height); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      c.drawImage(sky, -SKY / 2, -SKY / 2, SKY, SKY); return;
+    }
+    const g = c.createLinearGradient(0, -SKY / 2, 0, SKY / 2); g.addColorStop(0, '#175cdb'); g.addColorStop(.55, '#cfe7ff'); g.addColorStop(1, '#eef6ff');
+    c.fillStyle = g; c.fillRect(-SKY / 2, -SKY / 2, SKY, SKY);    // no WebGL: a clear day
+  }
+  function drawWing(k) {
+    c.save(); c.globalAlpha = k; c.translate(mix(46, 4, k), mix(30, 4, k));
+    const g = c.createLinearGradient(-10, 30, 60, 90); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#c3cfe0');
+    c.fillStyle = g; c.beginPath(); c.moveTo(84, 59); c.lineTo(-13, 39); c.quadraticCurveTo(-19, 38.5, -17, 42); c.lineTo(84, 106.5); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(120,140,170,.35)'; c.beginPath(); c.moveTo(84, 88); c.lineTo(8, 50); c.lineTo(10, 49); c.lineTo(84, 82); c.closePath(); c.fill();
+    c.fillStyle = '#ff5630'; c.beginPath(); c.moveTo(-7, 42.6); c.lineTo(-18, 40.6); c.quadraticCurveTo(-25, 30, -29, 14); c.quadraticCurveTo(-29, 12.4, -27.4, 12.6); c.lineTo(-25, 13); c.quadraticCurveTo(-18, 33, -5, 39.6); c.closePath(); c.fill();
+    c.restore();
+  }
+
+  // ---------- drawing ----------
+  const PLANE = new Path2D('M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z');
+  let theme = null, C = {};
+  function colours() { theme = token('--card'); C = { track: token('--object'), knob: token('--white'), muted: token('--muted-2'), rim: token('--fill-2') }; }
+  const box = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, max(0, min(r, w / 2, h / 2))); };
+  function render() {
+    if (token('--card') !== theme) colours();
+    const w = Math.round(control.clientWidth * min(3, devicePixelRatio || 1)), k = w / W;
+    if (!w) return;
+    if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * H / W); }
+    c.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); c.clearRect(-W, -H, W * 2, H * 2);
+
+    const L = length(), B = width(), m = clamp(morph.x, 0, 1), a = turn.x * PI / 2, r = mix(46, 72, clamp(size.x, 0, 1)), s = slide.x;
+    c.save(); c.rotate(-a);                                       // everything is drawn lying down, then stood up
+    // the frame grows out of the track
+    c.fillStyle = C.track; box(-L / 2 - 12 * m, -B / 2 - 12 * m, L + 24 * m, B + 24 * m, r + 12 * m); c.fill();
+    if (m > .01) { c.globalAlpha = m; c.fillStyle = C.rim; box(-L / 2 - 4 * m, -B / 2 - 4 * m, L + 8 * m, B + 8 * m, r + 4 * m); c.fill(); c.globalAlpha = 1; }
+    c.save(); box(-L / 2, -B / 2, L, B, r); c.clip();
+    // the knob runs from s0 to s1, and stretches into the shade
+    const knob = mix(-L / 2 + 9, L / 2 - 83, s), s0 = mix(knob, mix(-L / 2, L / 2, open.x), m), s1 = mix(knob + 74, L / 2, m), h = mix(74, B + 4, m);
+    if (lit) {
+      c.save(); c.beginPath(); c.rect(-L / 2 - 2, -B / 2 - 2, m > .02 ? L + 4 : knob + 37 + L / 2 + 2, B + 4); c.clip();
+      c.rotate(a); c.save(); if (m <= .02) c.globalAlpha = ease(s / .2); drawSky(); c.restore();
+      const wing = ease((turn.x - .55) / .45); if (wing > 0) drawWing(wing);
+      // the frame is thick: the sky darkens where it meets the edge
+      if (m > .01) { c.rotate(-a); c.lineJoin = 'round'; for (let i = 0; i < 7; i++) { c.strokeStyle = `rgba(8,24,56,${(.05 * m).toFixed(3)})`; c.lineWidth = 2 + i * 2.4; box(-L / 2, -B / 2, L, B, r); c.stroke(); } }
+      c.restore();
+    }
+    if (m > .4) { const g = c.createLinearGradient(s0 - 12, 0, s0 + 2, 0); g.addColorStop(0, 'rgba(8,24,56,0)'); g.addColorStop(1, `rgba(8,24,56,${(.3 * ease((m - .4) / .6)).toFixed(3)})`); c.fillStyle = g; c.fillRect(s0 - 12, -B / 2, 14, B); }
+    c.fillStyle = C.knob; box(s0, -h / 2, s1 - s0 + mix(0, 14, m), h, mix(37, 9, ease(m))); c.fill();
+    c.globalAlpha = .16 * ease((m - .4) / .6); c.fillStyle = 'rgb(0,0,0)'; box(s0 + 11, -19, 6, 38, 3); c.fill();
+    const icon = 1 - m * 3;
+    if (icon > 0) { c.translate((s0 + s1) / 2, 0); c.rotate(PI / 2); c.scale(34 / 24, 34 / 24); c.translate(-11.6, -12); c.fillStyle = C.muted; c.globalAlpha = icon * (1 - ease(s)); c.fill(PLANE); c.fillStyle = '#2f7df6'; c.globalAlpha = icon * ease(s); c.fill(PLANE); }
+    c.restore(); c.restore();
+  }
+
+  let rest = 0;
+  Motion.register({
+    frame(dt) { rest += dt; while (rest > TICK - 1e-7) { rest -= TICK; clock += TICK; idle(); tick(); } },
+    render,
+  });
+})();
+
+</script>
+</body>
+</html>

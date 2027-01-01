@@ -1,0 +1,479 @@
+<!-- Do not disturb, by DesignBookmark (https://designbookmark.com/motion/do-not-disturb). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Do not disturb</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Motion Studies design tokens.
+   Single source of truth for color, type, radius and motion.
+   Edit here (or in Claude Design) and every component follows. */
+:root{
+  /* ---------- color ---------- */
+  --stage:#000;                         /* page background */
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-1:rgba(255,255,255,.05);       /* tiles, fields */
+  --fill-2:rgba(255,255,255,.09);       /* chips, badges */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --line:rgba(255,255,255,.12);
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --muted:#9a9a9a;
+  --muted-2:#828282;
+  --chip-text:#b4b4b4;
+  --white:#fff;
+  --black:#000;
+  --green:#34d17a;
+  --green-text:#3ce085;
+  --orange:#ff9f0a;
+  --orange-text:#ff9f0a;                /* orange used as text: darker in light */
+  --red:#ff5a5f;
+  --yellow:#ffd23f;
+  --blue:#3ec9ff;
+  --purple:#c69bff;
+  --pink:#ff6ad5;
+  --heart:#ff4d6d;                      /* like, favourite */
+  --green-soft:rgba(52,209,122,.14);    /* tinted chip behind green text */
+  --on-green:#04140a;                   /* text and checks on --green, same in both themes */
+  --object:#2c2c2c;                     /* a free-standing grey object with no card under it: island, goo bubbles */
+  --inverse:#fff;                       /* primary pills, thumbs, drops */
+  --on-inverse:#000;                    /* content on top of --inverse */
+  --rim:transparent;          /* no strokes anywhere (Noah, 9 Nov 2026) */ /* 1px inner edge on surfaces */
+  --focus-rim:transparent;
+  --glow:rgba(255,255,255,.16);         /* cursor light on tiles */
+  --sh:0;                               /* drop shadow strength multiplier; 0 = no shadows anywhere (Noah, 9 Nov 2026) */
+  color-scheme:dark;
+
+  /* ---------- type ---------- */
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-2xs:11px;
+  --fs-xs:12px;
+  --fs-sm:13px;
+  --fs-md:14px;
+  --fs-base:15px;
+  --fs-lg:16px;
+  --fs-xl:17px;
+  --fw-regular:400;
+  --fw-medium:500;
+  --fw-bold:600;
+
+  /* ---------- radius ---------- */
+  --r-card:28px;
+  --r-tile:14px;
+  --r-bar:5px;
+  --r-pill:999px;
+  /* inner radius = outer radius - the padding between them. Usual steps: */
+  --r-xs:6px;                           /* keys, tiny chips */
+  --r-row:12px;                         /* rows, icon buttons, highlights inside a panel */
+  --r-panel:18px;                       /* bars, menus, small panels */
+  --r-sheet:24px;                       /* large panels */
+
+  /* ---------- motion: springs are "stiffness damping" ---------- */
+  /* Shared presets. A new component starts from these and only adds its own token when it truly needs a different feel. */
+  --spring-follow:900 50;      /* something held by the pointer: no overshoot, no lag */
+  --spring-settle:280 22;      /* letting go, landing on a value: one small overshoot */
+  --spring-soft:260 24;        /* large moves: panels, sheets, the whole component shifting */
+  --spring-lead:620 36;        /* stretchy highlight: the edge facing the move */
+  --spring-trail:190 19;       /* stretchy highlight: the edge that lags, this makes the stretch */
+  --spring-pop:520 16;         /* icon or number pop on select */
+  --spring-fade:420 32;        /* opacity and small slides */
+  --stagger:45;                /* ms between items entering one after another */
+  /* Rubber Dock */
+  --dock-lead:640 38;          /* edge of the pill that leads the move */
+  --dock-trail:150 16;         /* edge that lags behind: lower = more stretch */
+  --dock-drag-lead:1100 56;
+  --dock-drag-trail:320 26;
+  --dock-open-w:340 21;        /* dock -> card, width */
+  --dock-open-h:230 21;        /* dock -> card, height */
+  --dock-close:420 30;
+  --dock-pop:520 16;           /* icon pop on select */
+  --dock-expanded-w:340;       /* px */
+
+  /* Goo Menu */
+  --goo-out:230 15;            /* bubbles flying out */
+  --goo-in:520 34;             /* bubbles returning */
+  --goo-release:300 12;        /* snap back after a drag */
+  --goo-toast:260 17;          /* + morphing into the toast pill */
+  --goo-radius:112;            /* px, distance of bubbles from + */
+  --goo-stagger:45;            /* ms between bubbles */
+  --goo-toast-ms:2600;         /* how long the toast stays */
+  --goo-blur:10;               /* goo strength: higher = bubbles fuse from further away */
+
+  /* Morph Island */
+  --island-w:380 24;           /* width morph */
+  --island-h:300 22;           /* height morph, a bit softer so it lands after the width */
+  --island-radius:32;          /* px, max corner radius when tall */
+  --island-cycle-ms:2800;      /* autoplay step until the viewer interacts */
+
+  /* Hold Button */
+  --hold-ms:1200;              /* how long to hold */
+  --hold-release:260 14;       /* fill springing back when let go early */
+  --hold-morph:320 20;         /* pill <-> circle */
+  --hold-done-ms:1700;         /* how long the done state stays */
+
+  /* Jelly Slider */
+  --slider-follow:900 50;      /* thumb following the pointer */
+  --slider-bubble:420 22;      /* value bubble rising out of the thumb */
+  --slider-release:300 14;     /* snap back after over-drag */
+  --slider-blur:8;             /* goo strength between thumb and bubble */
+
+  /* Swipe Deck */
+  --deck-drag:900 50;          /* top card following the pointer */
+  --deck-return:280 16;        /* snapping back when not thrown far enough */
+  --deck-threshold:110;        /* px of drag that counts as a decision */
+
+  /* Springy Input */
+  --input-caret:700 32;        /* caret travel; it stretches with speed */
+  --input-morph:300 20;        /* field <-> success pill */
+
+  /* Pull to Refresh */
+  --pull-threshold:88;         /* px of pull that triggers a refresh */
+  --pull-return:260 18;        /* list springing back */
+  --pull-hold-ms:1300;         /* how long the spinner runs */
+
+  /* Magnetic Tiles */
+  --tile-pull:12;              /* px a tile moves toward the cursor */
+  --tile-tilt:12;              /* deg of 3D tilt */
+  --tile-open:300 24;          /* tile -> card morph */
+
+  /* Glass Lens */
+  --lens-follow:180 17;        /* lens chasing the cursor, a little lazy like a drop of water */
+  --lens-zoom:1.7;             /* magnification at rest */
+  --lens-zoom-press:2.4;       /* magnification while pressed */
+  --lens-size:150;             /* px */
+
+  /* Morph Select */
+  --select-open:360 24;        /* trigger <-> menu */
+  --select-hl:620 34;          /* highlight pill edges (leading edge) */
+  --select-reorder:260 21;     /* rows sliding to their new place */
+
+  /* Parallax Ticket */
+  --ticket-tilt:14;            /* deg */
+  --ticket-depth:12;           /* px of parallax for the front layer */
+  --ticket-flip:170 15;        /* flip spring, a little overshoot */
+
+  /* Wheel Picker */
+  --wheel-snap:240 24;         /* settling on the nearest value */
+  --wheel-decay:5;             /* momentum decay per second: lower = spins longer */
+
+  /* Trends */
+  --trend-menu:330 25;         /* "..." button growing into the menu */
+  --trend-fly:260 20;          /* the three dots flying into the menu icons */
+  --trend-row:300 28;          /* row height: dismiss, undo, show more */
+  --trend-live-ms:2200;        /* how often a post count rolls */
+  --trend-tick-ms:1100;        /* how often the charts get a new point */
+  --trend-expand:280 24;       /* row opening into the big chart */
+  --trend-rank:260 22;         /* rows swapping places when the ranking changes */
+
+  /* Side Nav */
+  --nav-lead:560 34;           /* hover pill: edge moving toward the new item */
+  --nav-trail:220 21;          /* hover pill: edge catching up, this makes it stretch */
+
+  /* Rolling Counter */
+  --count-roll:320 24;         /* each digit column rolling to its value: lower damping = more bounce */
+  --count-width:380 22;        /* columns growing in and folding away, this stretches the pill */
+  --count-press:600 18;        /* button squash, number pop and lean */
+  --count-stagger:45;          /* ms each higher column waits, so a carry ripples left */
+  --count-blur:1;              /* motion blur strength, 0 = off */
+  --count-decay:3.5;           /* fling decay per second: lower = coasts longer */
+  --count-snap:260 24;         /* ruler settling on the nearest tick */
+  --count-gap:14;              /* ruler: px between ticks */
+  --count-fisheye:60;          /* ruler: how much ticks swell near the marker, 0..100 */
+  --count-flip:140;            /* split flap: ms per fold */
+}
+
+/* ---------- light mode ---------- */
+:root[data-theme="light"]{
+  --stage:#fff;
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-1:rgba(23,24,26,.04);
+  --fill-2:rgba(23,24,26,.07);
+  --fill-3:rgba(23,24,26,.12);
+  --line:rgba(23,24,26,.16);
+  --text:#17181a;
+  --text-2:#3c3b37;
+  --muted:#6f6e68;
+  --muted-2:#85847e;
+  --chip-text:#5c5b56;
+  --green-text:#15803d;
+  --orange-text:#c2660a;
+  --object:#e6e5e2;
+  --inverse:#0e0f11;
+  --on-inverse:#f4f3f1;
+  --rim:transparent;
+  --focus-rim:transparent;
+  --glow:rgba(23,24,26,.06);
+  --sh:0;
+  color-scheme:light;
+}
+
+/* ---------- both themes at once ----------
+   For a component that shows the dark and the light look side by side (Pull cord:
+   the light floods out of the bulb). Same values as the two blocks above, colour only. */
+.theme-dark{
+  --card:#171717;--surface:#262626;--object:#2c2c2c;
+  --fill-1:rgba(255,255,255,.05);--fill-2:rgba(255,255,255,.09);--fill-3:rgba(255,255,255,.14);
+  --text:#fff;--text-2:rgba(255,255,255,.78);--muted:#9a9a9a;--muted-2:#828282;
+  --inverse:#fff;--on-inverse:#000;color-scheme:dark;
+}
+.theme-light{
+  --card:#f7f7f6;--surface:#fff;--object:#e6e5e2;
+  --fill-1:rgba(23,24,26,.04);--fill-2:rgba(23,24,26,.07);--fill-3:rgba(23,24,26,.12);
+  --text:#17181a;--text-2:#3c3b37;--muted:#6f6e68;--muted-2:#85847e;
+  --inverse:#0e0f11;--on-inverse:#f4f3f1;color-scheme:light;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+.badge{
+  position:absolute;left:14px;top:14px;z-index:3;
+  font-size:var(--fs-xs);font-weight:var(--fw-medium);color:var(--text);
+  background:var(--fill-2);border-radius:var(--r-pill);padding:4px 10px;
+}
+
+/* Avatars and card art: grainy mesh, mixed (Noah, 12 Nov 2026).
+   Three soft spots of colour melt over a main colour, under a fine grain.
+   Each family is turned a different way (--p1..3), so the light spot and the deep spot
+   never sit in the same corner twice and a row of them does not read as one recipe. */
+[data-av]{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),radial-gradient(70% 70% at var(--p1),var(--av-l) 0,transparent 70%),radial-gradient(60% 60% at var(--p2),var(--av-p) 0,transparent 70%),radial-gradient(75% 75% at var(--p3),var(--av-b) 0,transparent 72%),var(--av-a)!important;background-blend-mode:overlay,normal,normal,normal,normal!important}
+[data-av="1"]{--av-l:#ff8fd0;--av-a:#ff3fa6;--av-b:#6a35ff;--av-p:#ffd3ec;--p1:12.0% 10.0%;--p2:92.0% 8.0%;--p3:88.0% 96.0%}
+[data-av="2"]{--av-l:#7fe3ff;--av-a:#2b8cff;--av-b:#5a35ff;--av-p:#cdf3ff;--p1:102.9% 65.6%;--p2:34.6% 107.4%;--p3:-5.9% 29.2%}
+[data-av="3"]{--av-l:#d6ff5a;--av-a:#22d39a;--av-b:#0a8a8f;--av-p:#efffb0;--p1:65.6% -2.9%;--p2:107.4% 65.4%;--p3:29.2% 105.9%}
+[data-av="4"]{--av-l:#ffb866;--av-a:#ff4a5e;--av-b:#c31f86;--av-p:#ffe0b8;--p1:34.4% 102.9%;--p2:-7.4% 34.6%;--p3:70.8% -5.9%}
+[data-av="5"]{--av-l:#fff27a;--av-a:#ffa51f;--av-b:#ff4a2e;--av-p:#fff3bf;--p1:-3.6% 62.9%;--p2:34.6% -7.4%;--p3:108.8% 40.1%}
+[data-av="6"]{--av-l:#7dffea;--av-a:#1fa8ff;--av-b:#3a3cff;--av-p:#c9fff5;--p1:90.0% 12.0%;--p2:92.0% 92.0%;--p3:4.0% 88.0%}
+[data-av="7"]{--av-l:#ffd3f1;--av-a:#c07bff;--av-b:#ff4f9a;--av-p:#f0dcff;--p1:62.9% 103.6%;--p2:-7.4% 65.4%;--p3:40.1% -8.8%}
+[data-av="8"]{--av-l:#c2ffd6;--av-a:#2fe08a;--av-b:#0a9a6a;--av-p:#e2ffec;--p1:37.1% -3.6%;--p2:107.4% 34.6%;--p3:59.9% 108.8%}
+[data-av="9"]{--av-l:#ffe3b5;--av-a:#ff8a6a;--av-b:#ff3f86;--av-p:#ffe6d8;--p1:10.0% 88.0%;--p2:8.0% 8.0%;--p3:96.0% 12.0%}
+[data-av="10"]{--av-l:#bfa0ff;--av-a:#5a3cff;--av-b:#1a1ab0;--av-p:#e0d2ff;--p1:103.6% 37.1%;--p2:65.4% 107.4%;--p3:-8.8% 59.9%}
+[data-av="11"]{--av-l:#f6ff86;--av-a:#8ae83a;--av-b:#1fb86a;--av-p:#fbffc8;--p1:-2.9% 34.4%;--p2:65.4% -7.4%;--p3:105.9% 70.8%}
+[data-av="12"]{--av-l:#ffa3cd;--av-a:#e03cff;--av-b:#6a2cff;--av-p:#ffd2ea;--p1:88.0% 90.0%;--p2:8.0% 92.0%;--p3:12.0% 4.0%}
+
+/* Do not disturb: the switch drops, hangs on its own knob and becomes a door hanger.
+   Read DESIGN.md first. */
+#control{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 32px));aspect-ratio:340/320;
+  display:block;appearance:none;padding:0;border:0;background:none;border-radius:var(--r-card);touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#control:focus-visible{outline:2px solid var(--text-2);outline-offset:-2px}
+#art{display:block;width:100%;height:100%}
+
+</style>
+</head>
+<body>
+<button id="control" type="button" role="switch" aria-checked="false" aria-label="Do not disturb">
+  <canvas id="art" aria-hidden="true"></canvas>
+</button>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Do not disturb
+// Off, it is a plain switch. Turn it on: the knob slides across and uncovers the words, then the track loses its
+// grip, falls, and hangs from the knob like the sign on a hotel door. From there it is a real pendulum: the drop,
+// the move to the centre and your finger all push it. Brush it and it swings, grab it and let go, tap it to put it back.
+(() => {
+  const { S, tune, step, clamp, spring, token, after } = Motion;
+  const control = document.getElementById('control'), cv = document.getElementById('art'), c = cv.getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const W = 340, H = 320, TICK = 1 / 240, { PI, sin, cos, atan2, abs, hypot, min, max } = Math;
+  const mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const SIGN = '#ff5630';                       // the printed sign: the same in both themes
+
+  const make = (x, preset) => { const s = S(x); tune(s, ...preset); return s; };
+  const slide = make(0, spring('--spring-settle', '280 22'));     // knob, 0 off to 1 on
+  const pinX = make(41, [58, 15]), pinY = make(0, [130, 21]);     // where the knob is
+  const sign = make(0, [160, 25]);                                // switch, 0, to door sign, 1
+  let on = false, hanging = false, angle = PI / 2, spin = 0;      // angle from straight down; + swings to the left
+
+  const length = () => mix(174, 194, sign.x), width = () => mix(92, 102, sign.x), knobR = () => mix(37, 27, sign.x);
+
+  // ---------- one tick of the fixed clock ----------
+  function tick() {
+    slide.t = on || hanging || angle < PI / 2 - .12 ? 1 : 0;      // going back, the knob waits until the track is level
+    if (on && slide.x > .97 && !hanging) { hanging = true; spin = 0; }
+    if (!on) hanging = false;
+    pinX.t = hanging ? 0 : 41; pinY.t = hanging ? -46 : 0; sign.t = hanging ? 1 : 0;
+    const vx = pinX.v, vy = pinY.v;
+    for (const s of [slide, pinX, pinY, sign]) step(s, TICK);
+    if (grab && hanging) {
+      spin += ((grab.to - angle) * 900 - spin * 50) * TICK;       // held by the pointer
+    } else if (hanging && !reduced) {
+      const ax = (pinX.v - vx) / TICK, ay = (pinY.v - vy) / TICK, l = 140;
+      let force = -(2300 + ay) / l * sin(angle) + ax / l * cos(angle) - 1.9 * spin;
+      if (brush && abs(brush.v) > 60 && angle < 1 && inside(brush)) force += clamp((-brush.v / max(20, brush.y - pinY.x) - spin) * 5, -26, 26);
+      spin += force * TICK;
+    } else {
+      spin += (((hanging ? 0 : PI / 2) - angle) * 150 - spin * 23) * TICK;
+    }
+    angle += spin * TICK;
+    if (hanging && angle > PI / 2) { angle = PI / 2; spin = min(0, spin); }
+    if (brush) brush.v *= .97;
+  }
+
+  // ---------- pointer and keys ----------
+  let grab = null, brush = null, busyUntil = 0, clock = 0;
+  const at = e => { const r = control.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W - W / 2, y: (e.clientY - r.top) / r.height * H - H / 2 }; };
+  function inside(p) {
+    const a = angle - PI / 2, dx = p.x - pinX.x, dy = p.y - pinY.x, h = width() / 2;
+    const x = dx * cos(a) + dy * sin(a), y = dy * cos(a) - dx * sin(a);
+    return x < h && x > h - length() && abs(y) < h;
+  }
+  const bearing = p => atan2(-(p.x - pinX.x), max(12, p.y - pinY.x));
+  function set(v) { on = v; control.setAttribute('aria-checked', String(on)); }
+  control.addEventListener('pointerdown', e => {
+    const p = at(e); busyUntil = clock + 6;
+    if (e.button || !inside(p)) return;
+    control.setPointerCapture(e.pointerId);
+    grab = { x: p.x, y: p.y, off: angle - bearing(p), to: angle, moved: false };
+  });
+  control.addEventListener('pointermove', e => {
+    const p = at(e); busyUntil = clock + 6;
+    control.style.cursor = grab || inside(p) ? 'pointer' : 'default';
+    if (grab) {
+      if (hypot(p.x - grab.x, p.y - grab.y) > 5) grab.moved = true;
+      const a = grab.moved ? bearing(p) + grab.off : grab.to;
+      grab.to = abs(a) < 1.1 ? a : Math.sign(a) * (1.1 + (1 - Math.exp(-(abs(a) - 1.1) * 1.4)) * .35);   // past here it is rubber
+      return;
+    }
+    const now = e.timeStamp;
+    if (brush && now > brush.at) { const v = (p.x - brush.x) / (now - brush.at) * 1000; brush = { x: p.x, y: p.y, at: now, v: mix(brush.v, v, .6) }; }
+    else brush = { x: p.x, y: p.y, at: now, v: 0 };
+  });
+  const drop = e => { if (!grab) return; const tap = !grab.moved && e.type === 'pointerup'; grab = null; brush = null; if (tap) set(!on); };
+  control.addEventListener('pointerup', drop); control.addEventListener('pointercancel', drop);
+  control.addEventListener('pointerleave', () => { brush = null; });
+  control.addEventListener('click', e => { if (e.detail === 0) { busyUntil = clock + 6; set(!on); } });   // keyboard and screen readers
+
+  // ---------- by itself: hang it up, let it settle, take it down ----------
+  const LOOP = 6.5, UP = .9, DOWN = 4.7;
+  let t = 0;
+  function idle() {
+    if (reduced) return;
+    if (clock < busyUntil || grab || control.matches(':focus-visible')) { t = -1; return; }
+    if (t < 0) { t = on ? DOWN - .6 : 0; }                        // carry on from wherever it was left
+    const was = t; t += TICK;
+    if (was < UP && t >= UP) set(true);
+    if (was < DOWN && t >= DOWN) set(false);
+    if (t >= LOOP - TICK / 2) t = 0;
+  }
+
+  // ---------- drawing ----------
+  const MOON = new Path2D('M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z');
+  let theme = null, C = {};
+  function colours() {
+    theme = token('--card');
+    C = { track: token('--object'), knob: token('--white'), ink: token('--black'), text: token('--white'), muted: token('--muted-2'), font: token('--font'), bold: token('--fw-bold') };
+  }
+  function render() {
+    if (token('--card') !== theme) colours();
+    const w = Math.round(control.clientWidth * min(3, devicePixelRatio || 1)), k = w / W;
+    if (!w) return;
+    if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * H / W); }
+    c.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); c.clearRect(-W, -H, W * 2, H * 2);
+
+    const L = length(), B = width(), h = B / 2, R = knobR(), g = clamp(sign.x, 0, 1), s = slide.x, knob = mix(B - L, 0, s);
+    c.save(); c.translate(pinX.x, pinY.x); c.rotate(angle - PI / 2);
+    // the track, with a hole for the knob once it hangs
+    const track = new Path2D(); track.roundRect(h - L, -h, L, B, h);
+    const hole = mix(0, R + 6.5, clamp(g * 1.4, 0, 1));
+    const done = s > .9;
+    if (done && hole > .5) track.arc(0, 0, hole, 0, 7);
+    c.fillStyle = done ? SIGN : C.track; c.fill(track, 'evenodd');
+    if (!done) { c.save(); c.clip(track); c.globalAlpha = ease(s / .22); c.fillStyle = SIGN; c.fillRect(h - L - 2, -h - 1, knob - (h - L) + 2, B + 2); c.restore(); }
+    // the words are printed on the track: the knob uncovers them sideways, the drop turns them upright
+    c.save(); c.beginPath(); c.roundRect(h - L, -h, max(0, knob - (h - L)), B, h); c.clip(); c.rotate(PI / 2);
+    c.fillStyle = C.text; c.font = `${C.bold} 20px ${C.font}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    try { c.letterSpacing = '-0.3px'; } catch { /* older Safari keeps the normal spacing */ }
+    const y = mix(72, 79, g); c.fillText('Do not', 0, y); c.fillText('disturb', 0, y + 24); c.restore();
+    // the knob: flat as a switch, round as a door knob. Its light stays put while the sign swings
+    c.translate(knob, 0);
+    c.beginPath(); c.arc(0, 0, R, 0, 7); c.fillStyle = C.knob; c.fill();
+    c.save(); c.rotate(PI / 2 - angle);
+    const ball = c.createRadialGradient(-R * .3, -R * .38, R * .1, 0, 0, R * 1.05);
+    ball.addColorStop(0, 'rgba(0,0,0,0)'); ball.addColorStop(.55, 'rgba(0,0,0,.04)'); ball.addColorStop(1, 'rgba(0,0,0,.34)');
+    c.globalAlpha = g; c.fillStyle = ball; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill(); c.restore();
+    const moon = 1 - g * 2.2;
+    if (moon > 0) { c.scale(30 / 24, 30 / 24); c.translate(-11.6, -12); c.fillStyle = C.muted; c.globalAlpha = moon * (1 - ease(s)); c.fill(MOON); c.fillStyle = SIGN; c.globalAlpha = moon * ease(s); c.fill(MOON); }
+    c.restore();
+  }
+
+  let rest = 0;
+  Motion.register({
+    frame(dt) { rest += dt; while (rest > TICK - 1e-7) { rest -= TICK; clock += TICK; idle(); tick(); } },
+    render,
+  });
+})();
+
+</script>
+</body>
+</html>

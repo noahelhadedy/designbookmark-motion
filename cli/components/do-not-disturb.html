@@ -1,0 +1,258 @@
+<!-- Do not disturb, by DesignBookmark (https://designbookmark.com/motion/do-not-disturb). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Do not disturb</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --muted-2:#828282;
+  --white:#fff;
+  --black:#000;
+  --object:#2c2c2c;                     /* a free-standing grey object with no card under it: island, goo bubbles */
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fw-bold:600;
+  --r-card:28px;
+  --spring-settle:280 22;      /* letting go, landing on a value: one small overshoot */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --text:#17181a;
+  --text-2:#3c3b37;
+  --muted-2:#85847e;
+  --object:#e6e5e2;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Do not disturb: the switch drops, hangs on its own knob and becomes a door hanger.
+   Read DESIGN.md first. */
+#control{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 32px));aspect-ratio:340/320;
+  display:block;appearance:none;padding:0;border:0;background:none;border-radius:var(--r-card);touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#control:focus-visible{outline:2px solid var(--text-2);outline-offset:-2px}
+#art{display:block;width:100%;height:100%}
+
+</style>
+</head>
+<body>
+<button id="control" type="button" role="switch" aria-checked="false" aria-label="Do not disturb">
+  <canvas id="art" aria-hidden="true"></canvas>
+</button>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Do not disturb
+// Off, it is a plain switch. Turn it on: the knob slides across and uncovers the words, then the track loses its
+// grip, falls, and hangs from the knob like the sign on a hotel door. From there it is a real pendulum: the drop,
+// the move to the centre and your finger all push it. Brush it and it swings, grab it and let go, tap it to put it back.
+(() => {
+  const { S, tune, step, clamp, spring, token, after } = Motion;
+  const control = document.getElementById('control'), cv = document.getElementById('art'), c = cv.getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const W = 340, H = 320, TICK = 1 / 240, { PI, sin, cos, atan2, abs, hypot, min, max } = Math;
+  const mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const SIGN = '#ff5630';                       // the printed sign: the same in both themes
+
+  const make = (x, preset) => { const s = S(x); tune(s, ...preset); return s; };
+  const slide = make(0, spring('--spring-settle', '280 22'));     // knob, 0 off to 1 on
+  const pinX = make(41, [58, 15]), pinY = make(0, [130, 21]);     // where the knob is
+  const sign = make(0, [160, 25]);                                // switch, 0, to door sign, 1
+  let on = false, hanging = false, angle = PI / 2, spin = 0;      // angle from straight down; + swings to the left
+
+  const length = () => mix(174, 194, sign.x), width = () => mix(92, 102, sign.x), knobR = () => mix(37, 27, sign.x);
+
+  // ---------- one tick of the fixed clock ----------
+  function tick() {
+    slide.t = on || hanging || angle < PI / 2 - .12 ? 1 : 0;      // going back, the knob waits until the track is level
+    if (on && slide.x > .97 && !hanging) { hanging = true; spin = 0; }
+    if (!on) hanging = false;
+    pinX.t = hanging ? 0 : 41; pinY.t = hanging ? -46 : 0; sign.t = hanging ? 1 : 0;
+    const vx = pinX.v, vy = pinY.v;
+    for (const s of [slide, pinX, pinY, sign]) step(s, TICK);
+    if (grab && hanging) {
+      spin += ((grab.to - angle) * 900 - spin * 50) * TICK;       // held by the pointer
+    } else if (hanging && !reduced) {
+      const ax = (pinX.v - vx) / TICK, ay = (pinY.v - vy) / TICK, l = 140;
+      let force = -(2300 + ay) / l * sin(angle) + ax / l * cos(angle) - 1.9 * spin;
+      if (brush && abs(brush.v) > 60 && angle < 1 && inside(brush)) force += clamp((-brush.v / max(20, brush.y - pinY.x) - spin) * 5, -26, 26);
+      spin += force * TICK;
+    } else {
+      spin += (((hanging ? 0 : PI / 2) - angle) * 150 - spin * 23) * TICK;
+    }
+    angle += spin * TICK;
+    if (hanging && angle > PI / 2) { angle = PI / 2; spin = min(0, spin); }
+    if (brush) brush.v *= .97;
+  }
+
+  // ---------- pointer and keys ----------
+  let grab = null, brush = null, busyUntil = 0, clock = 0;
+  const at = e => { const r = control.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W - W / 2, y: (e.clientY - r.top) / r.height * H - H / 2 }; };
+  function inside(p) {
+    const a = angle - PI / 2, dx = p.x - pinX.x, dy = p.y - pinY.x, h = width() / 2;
+    const x = dx * cos(a) + dy * sin(a), y = dy * cos(a) - dx * sin(a);
+    return x < h && x > h - length() && abs(y) < h;
+  }
+  const bearing = p => atan2(-(p.x - pinX.x), max(12, p.y - pinY.x));
+  function set(v) { on = v; control.setAttribute('aria-checked', String(on)); }
+  control.addEventListener('pointerdown', e => {
+    const p = at(e); busyUntil = clock + 6;
+    if (e.button || !inside(p)) return;
+    control.setPointerCapture(e.pointerId);
+    grab = { x: p.x, y: p.y, off: angle - bearing(p), to: angle, moved: false };
+  });
+  control.addEventListener('pointermove', e => {
+    const p = at(e); busyUntil = clock + 6;
+    control.style.cursor = grab || inside(p) ? 'pointer' : 'default';
+    if (grab) {
+      if (hypot(p.x - grab.x, p.y - grab.y) > 5) grab.moved = true;
+      const a = grab.moved ? bearing(p) + grab.off : grab.to;
+      grab.to = abs(a) < 1.1 ? a : Math.sign(a) * (1.1 + (1 - Math.exp(-(abs(a) - 1.1) * 1.4)) * .35);   // past here it is rubber
+      return;
+    }
+    const now = e.timeStamp;
+    if (brush && now > brush.at) { const v = (p.x - brush.x) / (now - brush.at) * 1000; brush = { x: p.x, y: p.y, at: now, v: mix(brush.v, v, .6) }; }
+    else brush = { x: p.x, y: p.y, at: now, v: 0 };
+  });
+  const drop = e => { if (!grab) return; const tap = !grab.moved && e.type === 'pointerup'; grab = null; brush = null; if (tap) set(!on); };
+  control.addEventListener('pointerup', drop); control.addEventListener('pointercancel', drop);
+  control.addEventListener('pointerleave', () => { brush = null; });
+  control.addEventListener('click', e => { if (e.detail === 0) { busyUntil = clock + 6; set(!on); } });   // keyboard and screen readers
+
+  // ---------- by itself: hang it up, let it settle, take it down ----------
+  const LOOP = 6.5, UP = .9, DOWN = 4.7;
+  let t = 0;
+  function idle() {
+    if (reduced) return;
+    if (clock < busyUntil || grab || control.matches(':focus-visible')) { t = -1; return; }
+    if (t < 0) { t = on ? DOWN - .6 : 0; }                        // carry on from wherever it was left
+    const was = t; t += TICK;
+    if (was < UP && t >= UP) set(true);
+    if (was < DOWN && t >= DOWN) set(false);
+    if (t >= LOOP - TICK / 2) t = 0;
+  }
+
+  // ---------- drawing ----------
+  const MOON = new Path2D('M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z');
+  let theme = null, C = {};
+  function colours() {
+    theme = token('--card');
+    C = { track: token('--object'), knob: token('--white'), ink: token('--black'), text: token('--white'), muted: token('--muted-2'), font: token('--font'), bold: token('--fw-bold') };
+  }
+  function render() {
+    if (token('--card') !== theme) colours();
+    const w = Math.round(control.clientWidth * min(3, devicePixelRatio || 1)), k = w / W;
+    if (!w) return;
+    if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * H / W); }
+    c.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); c.clearRect(-W, -H, W * 2, H * 2);
+
+    const L = length(), B = width(), h = B / 2, R = knobR(), g = clamp(sign.x, 0, 1), s = slide.x, knob = mix(B - L, 0, s);
+    c.save(); c.translate(pinX.x, pinY.x); c.rotate(angle - PI / 2);
+    // the track, with a hole for the knob once it hangs
+    const track = new Path2D(); track.roundRect(h - L, -h, L, B, h);
+    const hole = mix(0, R + 6.5, clamp(g * 1.4, 0, 1));
+    const done = s > .9;
+    if (done && hole > .5) track.arc(0, 0, hole, 0, 7);
+    c.fillStyle = done ? SIGN : C.track; c.fill(track, 'evenodd');
+    if (!done) { c.save(); c.clip(track); c.globalAlpha = ease(s / .22); c.fillStyle = SIGN; c.fillRect(h - L - 2, -h - 1, knob - (h - L) + 2, B + 2); c.restore(); }
+    // the words are printed on the track: the knob uncovers them sideways, the drop turns them upright
+    c.save(); c.beginPath(); c.roundRect(h - L, -h, max(0, knob - (h - L)), B, h); c.clip(); c.rotate(PI / 2);
+    c.fillStyle = C.text; c.font = `${C.bold} 20px ${C.font}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    try { c.letterSpacing = '-0.3px'; } catch { /* older Safari keeps the normal spacing */ }
+    const y = mix(72, 79, g); c.fillText('Do not', 0, y); c.fillText('disturb', 0, y + 24); c.restore();
+    // the knob: flat as a switch, round as a door knob. Its light stays put while the sign swings
+    c.translate(knob, 0);
+    c.beginPath(); c.arc(0, 0, R, 0, 7); c.fillStyle = C.knob; c.fill();
+    c.save(); c.rotate(PI / 2 - angle);
+    const ball = c.createRadialGradient(-R * .3, -R * .38, R * .1, 0, 0, R * 1.05);
+    ball.addColorStop(0, 'rgba(0,0,0,0)'); ball.addColorStop(.55, 'rgba(0,0,0,.04)'); ball.addColorStop(1, 'rgba(0,0,0,.34)');
+    c.globalAlpha = g; c.fillStyle = ball; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill(); c.restore();
+    const moon = 1 - g * 2.2;
+    if (moon > 0) { c.scale(30 / 24, 30 / 24); c.translate(-11.6, -12); c.fillStyle = C.muted; c.globalAlpha = moon * (1 - ease(s)); c.fill(MOON); c.fillStyle = SIGN; c.globalAlpha = moon * ease(s); c.fill(MOON); }
+    c.restore();
+  }
+
+  let rest = 0;
+  Motion.register({
+    frame(dt) { rest += dt; while (rest > TICK - 1e-7) { rest -= TICK; clock += TICK; idle(); tick(); } },
+    render,
+  });
+})();
+
+</script>
+</body>
+</html>

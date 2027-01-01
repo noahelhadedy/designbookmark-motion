@@ -1,0 +1,326 @@
+<!-- Allow tracking, by DesignBookmark (https://designbookmark.com/motion/allow-tracking). One file: open it in a browser. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Allow tracking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#171717;                       /* component stage card (= white 9% on black) */
+  --surface:#262626;                    /* component body */
+  --fill-3:rgba(255,255,255,.14);       /* tracks, avatars, bars */
+  --text:#fff;
+  --text-2:rgba(255,255,255,.78);
+  --white:#fff;
+  --green:#34d17a;
+  color-scheme:dark;
+  --font:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --fs-base:15px;
+  --fw-bold:600;
+  --r-pill:999px;
+  --spring-settle:280 22;      /* letting go, landing on a value: one small overshoot */
+}
+:root[data-theme="light"]{
+  --card:#f7f7f6;
+  --surface:#fff;
+  --fill-3:rgba(23,24,26,.12);
+  --text:#17181a;
+  --text-2:#3c3b37;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--card);color:var(--text);overflow:hidden;
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* Allow tracking: while it is on, someone walks behind your cursor. Turn it off and they leave.
+   Read DESIGN.md first. */
+#floor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.row{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(236px,calc(100vw - 80px));height:60px;padding:0 14px 0 20px;
+  display:flex;align-items:center;justify-content:space-between;border-radius:var(--r-pill);background:var(--surface);
+  font-size:var(--fs-base);font-weight:var(--fw-bold);letter-spacing:-.01em;white-space:nowrap}
+.sw{position:relative;flex:none;width:52px;height:32px;padding:0;border:0;border-radius:var(--r-pill);background:var(--fill-3);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sw:focus-visible{outline:2px solid var(--text-2);outline-offset:3px}
+.sw i{position:absolute;display:block}
+#on{inset:0;background:var(--green)}
+#knob{left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--white);will-change:transform}
+.ghost{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-3px 0 0 -4px;pointer-events:none;overflow:visible;will-change:transform;
+  fill:var(--text);stroke:var(--card);stroke-width:3;stroke-linejoin:round;paint-order:stroke}
+
+</style>
+</head>
+<body>
+<canvas id="floor" aria-hidden="true"></canvas>
+<div class="row" id="row">
+  <span id="name">Allow tracking</span>
+  <button class="sw" id="sw" type="button" role="switch" aria-checked="true" aria-labelledby="name"><i id="on"></i><i id="knob"></i></button>
+</div>
+<svg class="ghost" id="ghost" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.6v16.6l4.1-3.6 2.6 6 3.4-1.5-2.6-5.9 5.5-.4z"/></svg>
+<script>
+// Tiny spring engine shared by every component.
+// Springs, sim-time timers (so slow-mo slows them too), one rAF loop, and token readers.
+window.Motion = (() => {
+  // theme: shared by every page through localStorage, live-updated by the gallery
+  const setTheme = t => { document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; };
+  try { setTheme(localStorage.getItem('ms-theme')); } catch { setTheme('dark'); }
+  addEventListener('storage', e => { if (e.key === 'ms-theme') setTheme(e.newValue); });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = (x, k = 400, c = 30) => ({ x, v: 0, t: x, k, c });
+  const tune = (s, k, c) => { s.k = k; s.c = reduce ? 2 * Math.sqrt(k) : c; };
+  const step = (s, dt) => { const a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * dt; s.x += s.v * dt; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // tokens from shared/tokens.css
+  const token = (name, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const num = (name, fallback) => parseFloat(token(name, String(fallback)));
+  const spring = (name, fallback) => token(name, fallback).split(/\s+/).map(Number);
+
+  let timeScale = 1;
+  const timers = [];
+  const after = (sec, fn) => { const t = { t: sec, fn }; timers.push(t); return t; };
+  const cancel = t => { const i = timers.indexOf(t); if (i > -1) timers.splice(i, 1); };
+
+  // slow motion, synced with a parent page when embedded
+  const slowListeners = [];
+  function setSlow(v, fromParent = false) {
+    timeScale = v ? .25 : 1;
+    slowListeners.forEach(f => f(v));
+    if (!fromParent && parent !== window) parent.postMessage({ type: 'motion:slow-changed', on: v }, '*');
+  }
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'motion:slow') setSlow(!!e.data.on, true);
+    if (e.data && e.data.type === 'motion:theme') setTheme(e.data.theme);
+  });
+
+  const comps = [];
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30) * timeScale; last = now;
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
+    }
+    const sub = 4;
+    for (let k = 0; k < sub; k++) comps.forEach(c => c.frame(dt / sub));
+    comps.forEach(c => c.render());
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    S, tune, step, clamp, token, num, spring, after, cancel,
+    register: c => comps.push(c),
+    get timeScale() { return timeScale; },
+    get slow() { return timeScale !== 1; },
+    setSlow, onSlow: f => slowListeners.push(f),
+    svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`,
+  };
+})();
+
+</script>
+<script>
+// Allow tracking
+// Someone you never see walks behind the cursor, one footprint at a time. Every print is planted where the foot came
+// down and fades on its own, so the trail is the real path. They walk round the row, never over it, stop a step away
+// and tap a foot while they wait. Turn the switch off: they face you, walk off, look back once, and leave.
+(() => {
+  const { S, tune, step, clamp, spring, token } = Motion;
+  const $ = id => document.getElementById(id);
+  const stage = document.body, cv = $('floor'), c = cv.getContext('2d'), row = $('row'), sw = $('sw'), knob = $('knob'), green = $('on'), ghost = $('ghost');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TICK = 1 / 240, { PI, sin, cos, atan2, abs, hypot, min, max, sign } = Math;
+  const mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const wrap = a => atan2(sin(a), cos(a));
+
+  // ---------- the floor: everything is measured from the middle of the stage ----------
+  let hw = 214, hh = 200, bx = 132, by = 45, swX = 78;            // half the floor, half the box round the row, the switch
+  function measure() {
+    hw = min(stage.clientWidth / 2, 320); hh = min(stage.clientHeight / 2, 220);
+    bx = row.offsetWidth / 2 + 13; by = row.offsetHeight / 2 + 15; swX = row.offsetWidth / 2 - 14 - 26;
+  }
+  measure();
+  // does a straight walk from a to b cross the row?
+  function crosses(ax, ay, tx, ty) {
+    let t0 = 0, t1 = 1;
+    for (const [p, d, half] of [[ax, tx - ax, bx - 1], [ay, ty - ay, by - 1]]) {
+      if (abs(d) < 1e-6) { if (abs(p) > half) return false; continue; }
+      const a = (-half - p) / d, b = (half - p) / d; t0 = max(t0, min(a, b)); t1 = min(t1, max(a, b)); if (t0 > t1) return false;
+    }
+    return true;
+  }
+  // a point inside the box moves to its nearest edge
+  function outside(x, y, m = 0) {
+    if (abs(x) >= bx + m || abs(y) >= by + m) return [x, y];
+    return bx + m - abs(x) < by + m - abs(y) ? [(sign(x) || 1) * (bx + m), y] : [x, (sign(y) || 1) * (by + m)];
+  }
+  // the next point to walk to: straight there, or the corner that makes the shortest way round
+  function wayTo(x, y, gx, gy) {
+    if (!crosses(x, y, gx, gy)) return [gx, gy];
+    const corners = [[-bx - 2, -by - 2], [bx + 2, -by - 2], [bx + 2, by + 2], [-bx - 2, by + 2]], far = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
+    let best = Infinity, next = [gx, gy];
+    corners.forEach((first, i) => {
+      if (crosses(x, y, ...first)) return;
+      for (const j of [i, (i + 1) % 4, (i + 3) % 4]) {
+        const last = corners[j]; if (crosses(...last, gx, gy)) continue;
+        const d = far([x, y], first) + far(first, last) + far(last, [gx, gy]);
+        if (d < best) { best = d; next = far([x, y], first) < 3 ? (j === i ? [gx, gy] : last) : first; }
+      }
+    });
+    return next;
+  }
+
+  // ---------- the walker ----------
+  const slide = S(1); tune(slide, ...spring('--spring-settle', '280 22'));
+  let on = true, now = 0, prints = [];
+  const eye = { x: 110, y: 120 };                                 // what they follow: your pointer, or the ghost cursor
+  const me = { x: -60, y: 130, dir: PI / 2, v: 0, since: 0, foot: 1, last: {}, still: 0, shuffle: 0, settled: 2, walking: true, phase: 'follow', pt: 0, exit: [0, 0] };
+  function plant(side, ahead = 0) {
+    const co = cos(me.dir), si = sin(me.dir);
+    const p = { x: me.x + co * side * 6.8 + si * ahead, y: me.y + si * side * 6.8 - co * ahead, a: me.dir + side * .13, side, born: now, left: 0, quick: false };
+    const old = me.last[side];
+    if (old) { old.left = now; old.quick = hypot(p.x - old.x, p.y - old.y) < 16; }   // a foot turned on the spot leaves no trail
+    me.last[side] = p; prints.push(p); me.foot = -side;
+  }
+  plant(1); plant(-1);
+  const go = phase => { me.phase = phase; me.pt = 0; };
+  function set(v) {
+    on = v; slide.t = on ? 1 : 0; sw.setAttribute('aria-checked', String(on));
+    // gone from the floor: they come back in with a fresh start, so every round is the same
+    if (on && me.phase === 'out' && abs(me.x) > hw + 8) {
+      const side = sign(me.x); for (const p of Object.values(me.last)) p.left ||= now;
+      Object.assign(me, { x: side * (hw + 44), y: (me.y < 0 ? -.45 : .45) * hh, dir: -side * PI / 2, v: 0, since: 0, foot: 1, last: {}, still: 0, shuffle: 0, settled: 2, walking: true });
+      plant(1); plant(-1);
+    }
+    go(on ? 'follow' : 'what');
+  }
+
+  function walk() {
+    me.pt += TICK;
+    let gx = me.x, gy = me.y, face = null, top = 165;
+    if (me.phase === 'follow') {
+      const ex = clamp(eye.x, -hw + 30, hw - 30), ey = clamp(eye.y, -hh + 30, hh - 30), d = hypot(ex - me.x, ey - me.y);
+      me.walking = me.walking ? d > 50 : d > 74;                  // stop a step away, start again only when it is worth it
+      if (me.walking) [gx, gy] = outside(ex, ey, 1);
+      if (hypot(gx - me.x, gy - me.y) < 4) me.walking = false;
+      face = atan2(eye.x - me.x, me.y - eye.y);
+    } else if (me.phase === 'what') {
+      face = atan2(swX - me.x, me.y);
+      if (me.pt > .55) { me.exit = [(me.x < 0 ? -1 : 1) * min(hw - 30, max(bx + 8, abs(me.x) + 40)), clamp(me.y, -hh + 40, hh - 40)]; go('go'); }
+    } else if (me.phase === 'go') {
+      [gx, gy] = me.exit; top = 105; if (hypot(gx - me.x, gy - me.y) < 5) go('look');
+    } else if (me.phase === 'look') {
+      face = atan2(swX - me.x, me.y); if (me.pt > .95) go('out');
+    } else {
+      gx = sign(me.exit[0]) * (hw + 50); gy = me.exit[1]; top = 125;
+    }
+    const [nx, ny] = wayTo(me.x, me.y, gx, gy), dx = nx - me.x, dy = ny - me.y, d = hypot(dx, dy);
+    const want = d > .5 ? clamp(hypot(gx - me.x, gy - me.y) * 3, 40, top) : 0;
+    me.v += (want - me.v) * TICK * (want > me.v ? 9 : 16);
+    if (d > .5) {
+      const s = min(d, me.v * TICK); me.x += dx / d * s; me.y += dy / d * s; [me.x, me.y] = outside(me.x, me.y);
+      me.dir += clamp(wrap(atan2(dx, -dy) - me.dir), -11 * TICK, 11 * TICK);
+      me.since += s; me.settled = 0; me.still = me.shuffle = 0;
+      if (me.since >= 22) { me.since = 0; plant(me.foot, 7); }
+      return;
+    }
+    // standing: bring the feet together, and turn on the spot in small steps to keep facing you
+    me.still += TICK; me.shuffle += TICK; me.since = 2;
+    const off = face === null ? 0 : abs(wrap(face - me.last[1].a + .13));
+    if (me.shuffle > .15 && (me.settled < 2 || off > .6)) {
+      if (face !== null) me.dir += clamp(wrap(face - me.dir), -1.1, 1.1);
+      plant(me.foot);
+      me.settled = face !== null && abs(wrap(face - me.dir)) > .05 ? 0 : me.settled >= 2 ? 1 : me.settled + 1;
+      me.shuffle = me.still = 0;
+    }
+  }
+
+  // ---------- your pointer, keys ----------
+  let busyUntil = 0;
+  const follow = e => { const r = stage.getBoundingClientRect(); eye.x = e.clientX - r.left - r.width / 2; eye.y = e.clientY - r.top - r.height / 2; busyUntil = now + 6; };
+  stage.addEventListener('pointermove', follow); stage.addEventListener('pointerdown', follow);
+  stage.addEventListener('pointerleave', () => { busyUntil = min(busyUntil, now + 2); });
+  sw.addEventListener('click', () => { busyUntil = now + 6; set(!on); });
+
+  // ---------- by itself: a ghost cursor that moves like a hand ----------
+  // Thrown fast and braked slowly, on a slight arc. Each move is added to the ones before it, so an early one melts in.
+  const START = [.52, .62], LOOP = 11;
+  const MOVES = [[.6, .8, -.3], [.94, .02, -.68], [1.3, -.62, -.5], [3.2, -.6, -.47], [4.72, 'sw', 6], [5.98, .5, .6], [7.5, .52, .57], [8.62, 'sw', 7], [9.86, ...START]];
+  const CLICKS = [5.62, 9.5];
+  const throwAt = u => { u = clamp(u, 0, 1) ** .74; return u * u * u * (10 - 15 * u + 6 * u * u); };
+  const point = (x, y) => x === 'sw' ? [swX, y] : [x * hw, y * hh];
+  function hand(t) {
+    let [x, y] = point(...START), X = x, Y = y;
+    MOVES.forEach(([at, mx, my], i) => {
+      const [tx, ty] = point(mx, my), dx = tx - x, dy = ty - y, d = hypot(dx, dy) || 1; x = tx; y = ty;
+      const u = throwAt((t - at) / (.24 + .14 * Math.log2(d / 18 + 1))); if (!u) return;
+      const bow = (d > 30 ? min(16, d * (.055 + .012 * (i % 3))) : 0) * (dx < 0 ? 1 : -1) * sin(PI * u);
+      X += dx * u - dy / d * bow; Y += dy * u + dx / d * bow;
+    });
+    return [X, Y];
+  }
+  const shown = S(1, 220, 30), press = S(0, 900, 50), from = { x: 0, y: 0, k: 0 };
+  let t = 0;
+  function idle() {
+    const mine = !reduced && now >= busyUntil && !sw.matches(':focus-visible');
+    shown.t = mine ? 1 : 0; press.t = 0;
+    if (!mine) { t = -1; return; }
+    if (t < 0) { t = on ? 0 : 7.6; from.x = eye.x; from.y = eye.y; from.k = 1; }   // pick up where your pointer left
+    const was = t; t += TICK;
+    const [x, y] = hand(t); from.k = max(0, from.k - TICK / .5); const k = ease(from.k);
+    eye.x = mix(x, from.x, k); eye.y = mix(y, from.y, k);
+    CLICKS.forEach((at, i) => { if (was < at && t >= at && on === !i) set(!on); if (t > at - .05 && t < at + .09) press.t = 1; });
+    if (t >= LOOP - TICK / 2) t = 0;
+  }
+
+  // ---------- drawing ----------
+  // a right shoe, toes up: the sole, and the heel under it. The left one is its mirror
+  const SOLE = new Path2D('M-3.9 1.2C-5.4 -4 -5.6 -12.6 -.6 -13.2C5.2 -13.8 6 -5.5 4 1.2C2 2.3 -2 2.3 -3.9 1.2Z');
+  const HEEL = new Path2D(); HEEL.roundRect(-3.8, 3.3, 7.4, 7.8, 3.3);
+  let theme = null, ink = '';
+  function render() {
+    measure();
+    const card = token('--card'); if (card !== theme) { theme = card; ink = token('--text'); }
+    const w = stage.clientWidth, h = stage.clientHeight, dpr = min(3, devicePixelRatio || 1);
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, w / 2 * dpr, h / 2 * dpr); c.clearRect(-w, -h, w * 2, h * 2); c.fillStyle = ink;
+    const waiting = (me.phase === 'follow' || me.phase === 'look') && me.still > .75 ? (me.still - .75) % 1.25 : -1;
+    const tapping = waiting >= 0 && (waiting < .17 || (waiting > .34 && waiting < .51));
+    for (const p of prints) {
+      let a = p.left ? (p.quick ? 1 - (now - p.left) / .1 : 1 - ease((now - p.left - .7) / 1.5)) : 1;
+      const land = clamp((now - p.born) / .07, 0, 1), size = mix(1.18, 1, land);
+      a *= land * ease((hw - 12 - abs(p.x)) / 18) * ease((hh - 12 - abs(p.y)) / 18);           // nobody is cut off at the edge
+      if (reduced) a *= clamp(slide.x, 0, 1);
+      if (a <= 0) continue;
+      c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.scale(size * p.side * 1.04, size * 1.04); c.globalAlpha = a;
+      c.fill(HEEL); if (!(tapping && p === me.last[1])) c.fill(SOLE);                 // the tap: the front of the foot lifts
+      c.restore();
+    }
+    knob.style.transform = `translateX(${(slide.x * 20).toFixed(2)}px)`;
+    green.style.opacity = clamp(slide.x, 0, 1).toFixed(3);
+    ghost.style.opacity = clamp(shown.x, 0, 1).toFixed(3);
+    ghost.style.transform = `translate(${eye.x.toFixed(2)}px,${eye.y.toFixed(2)}px) scale(${(1 - press.x * .08).toFixed(3)})`;
+  }
+
+  function tick() {
+    now += TICK; idle();
+    if (!reduced) walk();
+    for (const s of [slide, shown, press]) step(s, TICK);
+    if (prints.length && prints[0].left && now - prints[0].left > 2.3) prints.shift();
+  }
+  for (let i = 0; i < LOOP / TICK; i++) tick();                   // one round unseen, so the first one you see already loops
+  let rest = 0;
+  Motion.register({ frame(dt) { rest += dt; while (rest > TICK - 1e-7) { rest -= TICK; tick(); } }, render });
+})();
+
+</script>
+</body>
+</html>

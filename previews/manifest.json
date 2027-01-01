@@ -1,5 +1,35 @@
 [
   {
+    "src": "do-not-disturb",
+    "name": "Do not disturb",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "946eab0b9e60"
+  },
+  {
+    "src": "airplane-mode",
+    "name": "Airplane mode",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "d2bc20c96cbd"
+  },
+  {
+    "src": "allow-tracking",
+    "name": "Allow tracking",
+    "react": false,
+    "play": {
+      "kind": "loop"
+    },
+    "tall": false,
+    "hash": "2fd3b7006210"
+  },
+  {
     "src": "vortex-clear",
     "name": "Vortex clear",
     "react": false,
